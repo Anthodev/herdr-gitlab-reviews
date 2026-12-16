@@ -5,11 +5,6 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
 
 ## [Unreleased]
 
-### Maintenance
-
-- docs(codebase): remove redundant comments. Keep comments that explain non-obvious constraints
-  and integration quirks; behavior is unchanged.
-
 ## [0.1.0] - 2026-12-16
 
 First version of the GitLab Reviews panel for the Herdr app: the merge requests you created or
@@ -23,5 +18,10 @@ are assigned to for the focused repository, on gitlab.com or a self-managed inst
 ### Build
 
 - ci(release): add test and tag-driven release workflows ([e16d8df8](https://github.com/Anthodev/herdr-gitlab-reviews/commit/e16d8df8a5e7a9bf5b2ff46bcc1c13085c05132f)). Tests on every push to `develop` and every pull request, and a GitHub Release built from a `vX.Y.Z` tag once `develop`'s CI passed on that commit, with the mod as `gitlab-reviews-vX.Y.Z.tar.gz`.
+
+### Maintenance
+
+- docs(codebase): remove redundant comments ([d1ab319f](https://github.com/Anthodev/herdr-gitlab-reviews/commit/d1ab319fdd21d7534218462c7bb6fd5d88dbb179)). Keep comments that explain non-obvious constraints
+  and integration quirks; behavior is unchanged.
 
 Full changelog: [v0.1.0](https://github.com/Anthodev/herdr-gitlab-reviews/commits/v0.1.0)
