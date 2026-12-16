@@ -22,7 +22,7 @@ review, approval or comment.</p>
   <a href="#development">Development</a>
 </p>
 
-<p align="center"><img src="assets/preview.png" width="438" alt="The GitLab panel: All view with a Created group and an Assigned group, each merge request with its author's avatar, pipeline dot, branch, labels and approvals; the selected one shows Open, Checkout, Approve, Comment, copy link and Review with an agent"></p>
+<p align="center"><img src="preview.png" width="438" alt="The GitLab panel: All view with a Created group and an Assigned group, each merge request with its author's avatar, pipeline dot, branch, labels and approvals; the selected one shows Open, Checkout, Approve, Comment, copy link and Review with an agent"></p>
 
 > [!NOTE]
 > Early mod, built and tried on Linux. The panel, the checkout (git and jj) and the rate limit
