@@ -1,4 +1,4 @@
-# Recipe: install gitlab-reviews
+# Gitlab Reviews
 
 For the agent that installs this mod. Read `~/.config/herdr-app/AGENTS.md` first: it is the
 reference for mods, layouts, keys and `herdr-app` commands. Tell the person what you are about to
