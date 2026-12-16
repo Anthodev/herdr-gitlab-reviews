@@ -1,5 +1,12 @@
 # GitLab Reviews
 
+Your GitLab merge requests in a Herdr panel: the ones you created and the ones waiting on you,
+with their pipelines, labels and authors, and one click to open, check out, approve, comment or
+hand to a review agent. Works with gitlab.com and self-managed instances, for the repository of
+the focused terminal.
+
+![GitLab Reviews](preview.png)
+
 For the agent that installs this mod. Read `~/.config/herdr-app/AGENTS.md` first: it is the
 reference for mods, layouts, keys and `herdr-app` commands. Tell the person what you are about to
 change before each step that writes outside the clone.
