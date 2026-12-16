@@ -5,6 +5,8 @@ The ones you created and the ones waiting on you, with their pipelines, one clic
 review, approval or comment.</p>
 
 <p align="center">
+  <a href="https://github.com/Anthodev/herdr-gitlab-reviews/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Anthodev/herdr-gitlab-reviews?include_prereleases&sort=semver"></a>
+  <a href="https://github.com/Anthodev/herdr-gitlab-reviews/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Anthodev/herdr-gitlab-reviews/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Anthodev/herdr-gitlab-reviews"></a>
   <img alt="Herdr app 0.1.21" src="https://img.shields.io/badge/Herdr%20app-0.1.21-555">
   <img alt="Requires glab" src="https://img.shields.io/badge/requires-glab-FC6D26?logo=gitlab&logoColor=white">
@@ -106,6 +108,19 @@ herdr-app check ~/.config/herdr-app/mods/gitlab-reviews
 
 `link.sh` never replaces an existing file or a link that points elsewhere, and follows
 `$HERDR_APP_HOME`. Copying `mods/gitlab-reviews/` into `~/.config/herdr-app/mods/` works too.
+
+### From a release
+
+Each [release](https://github.com/Anthodev/herdr-gitlab-reviews/releases) carries the mod as
+`gitlab-reviews-vX.Y.Z.tar.gz`, its folder `gitlab-reviews/` and the license, with `SHA256SUMS`:
+
+```sh
+curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.1.0/gitlab-reviews-v0.1.0.tar.gz
+curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.1.0/SHA256SUMS
+sha256sum -c SHA256SUMS
+tar -xzf gitlab-reviews-v0.1.0.tar.gz -C ~/.config/herdr-app/mods/
+herdr-app check ~/.config/herdr-app/mods/gitlab-reviews
+```
 
 The first time Herdr sees the mod, it docks it as a 380 px column on the right of the shown layout.
 After that the layout owns it: move it, resize it, or put it in a stack as below.
@@ -293,7 +308,8 @@ image: the mod checks the bytes, keeps nothing and shows initials.
 **Update:** `git pull` in the clone. Herdr doesn't notice changes inside a linked mod folder: make
 the link again to load the new code,
 `ln -sfn "$(readlink ~/.config/herdr-app/mods/gitlab-reviews)" ~/.config/herdr-app/mods/gitlab-reviews`.
-A copy is copied again. Your settings stay: they live in `data/`, not in the mod.
+A copy is copied again; a release's archive is extracted over the old folder. Your settings stay:
+they live in `data/`, not in the mod. The installed version is `version` in the mod's `mod.json`.
 
 **Uninstall:** remove the `gitlab-reviews` blocks from your layout, then
 `rm ~/.config/herdr-app/mods/gitlab-reviews` (the link) and, if you want,
@@ -319,7 +335,38 @@ node --test tests/*.test.mjs                               # pure modules, and r
 herdr-app check ~/.config/herdr-app/mods/gitlab-reviews    # loads and renders the panel
 ```
 
-Herdr writes `gpui-kit.d.ts` into the mod folder for editor types; it is gitignored.
+Herdr writes `gpui-kit.d.ts` into the mod folder for editor types; it is gitignored, so `tsc` runs
+only where Herdr is installed, not in CI.
+
+### Continuous integration and releases
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | every push to `develop`, every pull request | JSON and shell syntax, then `node --test` with real git and jj |
+| [`release.yml`](.github/workflows/release.yml) | a pushed `vX.Y.Z` or `vX.Y.Z-rc.N` tag | validates, tests, packages and publishes a GitHub Release |
+
+Both run on [Avrea](https://avrea.com) runners (`avrea-ubuntu-26.04-2-vcpu`), declared for
+actionlint in `.github/actionlint.yaml`. A release goes:
+
+1. On `develop`, set `version` in `mods/gitlab-reviews/mod.json` and turn `## [Unreleased]` in
+   `CHANGELOG.md` into `## [X.Y.Z] - YYYY-MM-DD`, its entries referencing their commits or pull
+   requests, ending with a `Full changelog` comparison link. Push, and wait for `ci.yml` to pass
+   on that commit.
+2. Tag that exact commit and push the tag:
+   `jj tag set vX.Y.Z -r <commit>` then `jj git push --tag vX.Y.Z`.
+3. `release.yml` then:
+   - checks that the tag is `v` + the `mod.json` version and that `ci.yml` passed on the tagged
+     commit, from a push to `develop` (`scripts/check-release-ci.mjs`);
+   - takes the notes from that commit's `CHANGELOG.md` section, never from the working tree nor
+     from commits (`scripts/release-notes.mjs`): a missing, empty or duplicate section stops it;
+   - runs the tests, archives the committed mod folder with `git archive`, and checksums it;
+   - in the protected `release` environment, checks the tag still points at that commit, creates
+     the release (`-rc.N`: a prerelease, never "latest"), and checks the published notes equal the
+     section.
+
+A dry run: run `release.yml` by hand on a branch or tag whose head is the candidate, with its full
+SHA. It validates and packages into an Actions artifact and never publishes. A tag whose release
+already exists fails: tags are never moved to make a run pass.
 
 | File | |
 |---|---|
@@ -338,6 +385,9 @@ Herdr writes `gpui-kit.d.ts` into the mod folder for editor types; it is gitigno
 | `avatar.js`, `avatar-cache.js` | avatar URL, file name, image check, initials (pure); avatars on disk |
 | `store.js`, `ui.js`, `location.js` | settings file, drawing helpers, the followed folder |
 
+Outside the mod: `scripts/release-notes.mjs` and `scripts/check-release-ci.mjs` (the release
+workflow's checks, with their tests), `link.sh`, and `CHANGELOG.md`.
+
 ## Acknowledgements
 
 - [Herdr](https://herdr.dev), its mod API and the `AGENTS.md` it writes for agents.
@@ -353,8 +403,10 @@ endorsed by GitLab.
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep `node --test tests/*.test.mjs`, `tsc` and
-`herdr-app check` passing, and say in the pull request what you tried in a running Herdr app.
+Issues and pull requests are welcome, against `develop`. Keep `node --test tests/*.test.mjs`
+(CI runs it on every pull request), `tsc` and `herdr-app check` passing, add a line under
+`## [Unreleased]` in `CHANGELOG.md`, and say in the pull request what you tried in a running
+Herdr app.
 
 ## License
 

@@ -39,6 +39,17 @@ preference):
 git clone https://github.com/Anthodev/herdr-gitlab-reviews.git ~/src/herdr-gitlab-reviews
 ```
 
+Or, for a fixed version without a clone, take the latest release's archive (its tag from
+`gh release view --repo Anthodev/herdr-gitlab-reviews --json tagName`), check it and extract it
+in place of step 3's link:
+
+```sh
+curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/vX.Y.Z/gitlab-reviews-vX.Y.Z.tar.gz
+curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/vX.Y.Z/SHA256SUMS
+sha256sum -c SHA256SUMS
+tar -xzf gitlab-reviews-vX.Y.Z.tar.gz -C ~/.config/herdr-app/mods/
+```
+
 ## 3. Install the mod
 
 If `~/.config/herdr-app/mods/gitlab-reviews` already exists and is not this mod (no `gitlab.js` in
@@ -102,7 +113,8 @@ git -C ~/src/herdr-gitlab-reviews pull
 
 Linked: Herdr doesn't notice changes inside a linked mod folder, so make the link again:
 `ln -sfn "$(readlink ~/.config/herdr-app/mods/gitlab-reviews)" ~/.config/herdr-app/mods/gitlab-reviews`.
-Copied: copy `mods/gitlab-reviews/` again. The settings stay: they live in `data/`, not in the mod.
+Copied: copy `mods/gitlab-reviews/` again. From a release: extract the new archive over the old
+folder. The installed version is `version` in the mod's `mod.json`. The settings stay: they live in `data/`, not in the mod.
 
 ## Uninstall
 

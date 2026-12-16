@@ -1,0 +1,4 @@
+# actionlint: the Avrea runner labels the workflows use (GitHub App runners, not GitHub-hosted).
+self-hosted-runner:
+  labels:
+    - avrea-ubuntu-26.04-2-vcpu
