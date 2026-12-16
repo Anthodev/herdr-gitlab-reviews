@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseRemoteList, pickRemote, findRemote, findRepo, checkout } from "../mods/gitlab-reviews/repo.js";
 
-// A fake exec: answers by "cmd arg0 arg1…" prefix, records every call.
 function fake(answers) {
   const calls = [];
   const exec = async (cmd, args) => {

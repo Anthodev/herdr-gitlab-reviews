@@ -1,5 +1,4 @@
 #!/bin/sh
-# Links this repo's mod into the Herdr app home, so edits here apply live.
 # Refuses to replace anything that is not already a link to this repo.
 set -eu
 K=$(cd "$(dirname "$0")" && pwd)

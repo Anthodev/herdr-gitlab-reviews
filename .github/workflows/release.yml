@@ -56,7 +56,6 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
-          # No dependency cache: nothing to install, and none restored into a release.
           package-manager-cache: false
 
       - name: Validate version and extract notes from the candidate commit
@@ -111,7 +110,6 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
-          # No dependency cache: nothing to install, and none restored into a release.
           package-manager-cache: false
 
       - name: Install jj
@@ -125,8 +123,6 @@ jobs:
         run: node --test tests/*.test.mjs
 
       - name: Package the mod from the candidate commit
-        # The archive holds the committed mod folder as gitlab-reviews/, plus the license:
-        # extracted into ~/.config/herdr-app/mods/, it is the installed mod.
         run: |
           out="$RUNNER_TEMP/release"
           archive="gitlab-reviews-$RELEASE_TAG.tar.gz"
@@ -155,9 +151,6 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  # ------------------------------------------------------------------
-  # Tag path: sole job with write access.
-  # ------------------------------------------------------------------
   publish-release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [validate-release, build-release]
@@ -196,8 +189,6 @@ jobs:
 
       - name: Verify remote tag still points at the event commit
         run: |
-          # Resolve the remote tag fresh and require its peeled commit to be the one this run
-          # was triggered on: a tag moved meanwhile is refused.
           git fetch --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
           remote_peeled="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
           if [ "$remote_peeled" != "$GITHUB_SHA" ]; then
@@ -209,7 +200,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # vX.Y.Z-rc.N is a prerelease, never the latest; vX.Y.Z is the latest release.
           case "$RELEASE_TAG" in
             *-rc.*) channel=(--prerelease --latest=false) ;;
             *) channel=(--latest=true) ;;

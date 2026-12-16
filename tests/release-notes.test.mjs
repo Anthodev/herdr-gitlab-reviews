@@ -62,7 +62,6 @@ test("missing, empty and duplicate sections are fatal", () => {
   assert.throws(() => extractReleaseNotes("## [1.0.0]\n\n\n## [0.9.0]\nx\n", "1.0.0"), /empty/);
   assert.throws(() => extractReleaseNotes("## [1.0.0]\na\n## [1.0.0]\nb\n", "1.0.0"), /duplicate/);
   assert.throws(() => extractReleaseNotes("## [1.0.0]\na\n## [0.9.0]\nb\n## [1.0.0] - x\nc\n", "1.0.0"), /duplicate/);
-  // A heading inside a fence does not count as a duplicate.
   assert.equal(extractReleaseNotes("## [1.0.0]\na\n```\n## [1.0.0]\n```\n", "1.0.0"), "a\n```\n## [1.0.0]\n```\n");
 });
 
@@ -74,7 +73,6 @@ test("tags: stable and rc only, no leading zeros, nothing after", () => {
   }
 });
 
-// A throwaway repository: CHANGELOG committed, then tagged (lightweight and annotated).
 const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 let dir, first, second;
 const git = (...a) => execFileSync("git", a, { cwd: dir, env: ENV, encoding: "utf8" }).trim();
@@ -91,7 +89,6 @@ before(() => {
   git("commit", "-qam", "two");
   second = git("rev-parse", "HEAD");
   git("tag", "-a", "v1.1.0", "-m", "annotated");
-  // The working tree moves on after tagging: notes must still come from the tag.
   writeFileSync(join(dir, "CHANGELOG.md"), "# Changelog\n\n## [1.1.0]\n\nEdited after the tag.\n");
 });
 

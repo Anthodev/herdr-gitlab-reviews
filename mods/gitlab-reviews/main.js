@@ -1,12 +1,3 @@
-// gitlab-reviews: a panel listing your open GitLab merge requests (created by you, assigned to
-// you, or waiting for your review) for the focused folder's project, with their pipelines, and
-// actions on each: open, checkout (jj or git), approve, comment, and custom agent/shell actions.
-// Requests go through the `glab` CLI: the mod keeps no credential.
-//
-// One mod, four faces, chosen by props: the panel (no props), the settings dialog
-// ({ dialog: "settings" }), the comment dialog ({ dialog: "comment", mr, ctx }) and the probe
-// ({ part: "probe" }: no surface; it tells other mods whether the focused repository is on GitLab).
-
 import { View } from "gpui-kit";
 import { props } from "herdr";
 import { Panel } from "./panel.js";

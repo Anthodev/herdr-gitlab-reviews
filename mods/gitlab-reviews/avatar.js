@@ -1,6 +1,3 @@
-// Authors' avatars: the URL to download, the file it is kept in, what kind of image the bytes
-// are, and the initials drawn while there is none. Pure: tests/avatar.test.mjs runs it in node.
-//
 // Herdr's image() reads only files under its own folder, and fetch() gives text, not bytes:
 // avatar-cache.js downloads with curl into data/gitlab-reviews/avatars/ and checks the bytes here.
 
@@ -18,7 +15,6 @@ export function absoluteAvatar(url, host) {
   return abs;
 }
 
-// A stable file name (no extension) for a URL: cyrb53, 14 hex digits.
 export function avatarName(url) {
   const s = String(url);
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -46,7 +42,6 @@ export function imageExt(bytes) {
   return null;
 }
 
-// "Ada Lovelace" → "AL", "cher" → "C"; the username when the name has no letter.
 export function initials(name, username) {
   const words = (s) => String(s ?? "").split(/[\s._-]+/).map((w) => w.match(/\p{L}|\p{N}/u)?.[0]).filter(Boolean);
   const w = words(name).length ? words(name) : words(username);

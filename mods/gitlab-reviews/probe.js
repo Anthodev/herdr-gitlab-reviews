@@ -1,13 +1,5 @@
-// The probe: a copy with nothing to draw (props { part: "probe" }, in a 0-px block of the
-// layout) that follows the focused folder and publishes, in shared(KEY.here), whether its
-// repository is on GitLab, for another mod to show (Kumi's toolbar colors its GitLab icon).
-// It runs even when the panel was never opened, which a panel copy can't: a copy starts the
-// first time it shows.
-//
-// A host whose name doesn't tell (detect.js hostVerdict) is asked once through glab for its
-// GitLab version: a yes is kept in shared(KEY.hosts), a no is asked again after RETRY. A 429
-// tells nothing about the host: it stays "being checked" (null) and is asked again when
-// GitLab said, or after RETRY.
+// A 0-px probe publishes the focused repository’s GitLab status for other mods.
+// It runs even if the panel has never been shown.
 
 import { div } from "gpui-kit";
 import { exec, spaces, panes, focused, window, shared, setShared, nextCommand, checking } from "herdr";
@@ -46,7 +38,6 @@ export class Probe {
     this.publish(cx); // the panel may have confirmed the host meanwhile
   }
 
-  // Resolves the folder again only when it left the repository it was in.
   follow(cx, force) {
     const loc = location({ spaces, panes, focused }, this.last);
     const key = `${loc.on ?? ""}:${loc.cwd ?? ""}`;

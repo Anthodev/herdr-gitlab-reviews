@@ -5,6 +5,11 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
 
 ## [Unreleased]
 
+### Maintenance
+
+- docs(codebase): remove redundant comments. Keep comments that explain non-obvious constraints
+  and integration quirks; behavior is unchanged.
+
 ## [0.1.0] - 2026-12-16
 
 First version of the GitLab Reviews panel for the Herdr app: the merge requests you created or

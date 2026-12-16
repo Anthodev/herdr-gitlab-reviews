@@ -1,13 +1,8 @@
-// The repository behind a folder (jj first, then git), its GitLab remote, and the checkout of a
-// merge request's branch. `exec` comes in as an argument ({ exec } from "herdr" or a fake), so
-// tests/repo.test.mjs runs it in node.
-
 import { parseRemote } from "./gitlab.js";
 
 const ok = (r) => r && r.code === 0;
 const run = async (exec, cmd, args, opts) => { try { return await exec(cmd, args, opts); } catch (e) { return { code: -1, stdout: "", stderr: String(e instanceof Error ? e.message : e) }; } };
 
-// { root, vcs: "jj" | "git" } or null outside a repository.
 export async function findRepo(exec, cwd, on) {
   if (!cwd) return null;
   const opts = { cwd, on, timeout: 10_000 };
@@ -30,7 +25,6 @@ export function pickRemote(remotes, wanted) {
   return usable.find((r) => r.name === wanted) ?? (usable.length ? usable[0] : null);
 }
 
-// { name, url, host, path } or null.
 export async function findRemote(exec, repo, wanted, on) {
   const opts = { cwd: repo.root, on, timeout: 10_000 };
   let list = [];

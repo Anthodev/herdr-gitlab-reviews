@@ -1,6 +1,3 @@
-// Custom actions: the placeholders of a template, filled for one merge request. Pure:
-// tests/template.test.mjs runs it in node.
-//
 // An agent prompt gets the values as text. A shell command never gets them pasted in (a title
 // or a branch could carry `$(…)`): each placeholder becomes a quoted variable ("$MR_BRANCH"),
 // and the values go in the environment of the command, through `env`'s arguments.
@@ -33,7 +30,6 @@ export function fillShell(template) {
   return String(template).replace(RE, (all, k) => (PLACEHOLDERS[k] ? `"$${PLACEHOLDERS[k][0]}"` : all));
 }
 
-// ["MR_IID=12", …] for `env`: every value, whatever the template uses.
 export function envPairs(mr, ctx) {
   return Object.values(PLACEHOLDERS).map(([name, get]) => `${name}=${String(get(mr, ctx) ?? "").replace(/\0/g, "")}`);
 }

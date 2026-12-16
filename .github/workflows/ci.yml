@@ -13,8 +13,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A newer push to a pull request replaces its run; develop's runs all finish, since a release
-  # tag needs the run of its exact commit (scripts/check-release-ci.mjs).
+  # The release gate needs CI for the exact tagged commit, so do not cancel active develop runs.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -36,7 +35,6 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
-          # No dependency cache: nothing to install, and none restored into a release.
           package-manager-cache: false
 
       - name: Install jj
@@ -60,5 +58,4 @@ jobs:
           sh -n link.sh
 
       - name: Test
-        # Pure modules, the release scripts, and checkouts against real git and jj repositories.
         run: node --test tests/*.test.mjs

@@ -1,7 +1,3 @@
-// GitLab through the `glab` CLI: which instance and project a remote names, the GraphQL query
-// for the person's merge requests, its answer turned into rows, the filters and the views, and
-// the argv of each request. Pure (no "herdr" import): tests/gitlab.test.mjs runs it in node.
-
 import { isRateLimited, rateLimitText } from "./ratelimit.js";
 
 export const VIEWS = [["all", "All"], ["created", "Created"], ["assigned", "Assigned"]];
@@ -23,7 +19,6 @@ export function parseRemote(url) {
   return { host: host.toLowerCase(), path };
 }
 
-// The project's id in a REST path: "group/proj" → "group%2Fproj".
 export const projectId = (path) => encodeURIComponent(path);
 
 const MR_FIELDS = `
@@ -36,7 +31,6 @@ const MR_FIELDS = `
   approvedBy { nodes { username } }
   userPermissions { canApprove createNote }`;
 
-// One request for the three lists. projectPath only in the project scope.
 export function buildQuery({ scope, includeReviewRequests }) {
   const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
   const list = (alias, field) => `${alias}: ${field}(${args}) { nodes { ${MR_FIELDS} } }`;
@@ -102,7 +96,6 @@ export function normalizeMr(n, role, me) {
   };
 }
 
-// The GraphQL answer (parsed JSON) → { user, mrs } with one row per MR and all its roles.
 export function fromResponse(json) {
   if (json?.errors?.length) throw new Error(json.errors.map((e) => e.message).join("; "));
   const u = json?.data?.currentUser;
@@ -128,7 +121,6 @@ export const displayTitle = (m) => (m.draft ? m.title.replace(/^\s*(?:\[(?:draft
 
 const lower = (s) => String(s).toLowerCase();
 
-// The settings' filters: drafts, labels wanted (any of), labels excluded.
 export function filterMrs(mrs, cfg) {
   const want = (cfg.labels ?? []).map(lower), not = (cfg.excludeLabels ?? []).map(lower);
   return mrs.filter((m) => {
@@ -148,7 +140,6 @@ export function groupAll(mrs) {
   return [{ id: "created", label: "Created", mrs: created }, { id: "assigned", label: "Assigned", mrs: assigned }].filter((g) => g.mrs.length);
 }
 
-// A view's merge requests in the order they are drawn (All: by group).
 export function inView(mrs, view) {
   if (view === "created") return mrs.filter((m) => m.roles.includes("author"));
   if (view === "assigned") return mrs.filter((m) => m.roles.includes("assignee") || m.roles.includes("reviewer"));
@@ -157,7 +148,6 @@ export function inView(mrs, view) {
 
 export const counts = (mrs) => Object.fromEntries(VIEWS.map(([v]) => [v, inView(mrs, v).length]));
 
-// A failed glab run → a sentence for the person. host: the instance asked, for the login hint.
 // Exit 127 is actions.js's "glab not found": its own sentence, which mentions `auth login` too.
 export function glabError(r, host = "") {
   const err = `${r?.stderr ?? ""}\n${r?.stdout ?? ""}`.trim();
@@ -172,7 +162,6 @@ export function glabError(r, host = "") {
   return line ? line.slice(0, 240) : `glab failed (exit ${r?.code ?? "?"})`;
 }
 
-// "2026-12-16T10:00:00Z" → "3h"
 export function ago(iso, now = Date.now()) {
   const t = Date.parse(iso ?? "");
   if (!Number.isFinite(t)) return "";

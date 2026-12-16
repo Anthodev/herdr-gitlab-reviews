@@ -1,6 +1,5 @@
 // Which folder the panel follows: the focused terminal's; when a mod pane has the focus, a
 // terminal of the same tab; else the last folder seen in this space; else the space's folder.
-// Pure: Herdr's spaces, panes and focused come in as functions, so tests run it in node.
 // last: Map space id → { cwd, on }, written here.
 export function location({ spaces, panes, focused }, last) {
   const space = spaces().find((s) => s.active), f = focused();

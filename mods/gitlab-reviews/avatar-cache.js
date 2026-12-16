@@ -1,7 +1,5 @@
-// The avatars on disk: data/gitlab-reviews/avatars/<name>.<ext>, downloaded once per URL with
-// curl (no credential: GitLab's avatars and Gravatar's are public). A row asks for its path while
-// drawing (path); the panel's tick starts what was asked (pump), so a hidden panel downloads
-// nothing. A URL that gave no image is not asked again before the app restarts.
+// Queue avatar downloads while drawing; only the panel tick starts them.
+// Failed URLs are not retried until the app restarts.
 
 import { exec, appHome, checking } from "herdr";
 import * as fs from "fs/promises";
@@ -21,7 +19,6 @@ export class AvatarCache {
     this.running = new Set(); // names
   }
 
-  // The image's path for image(), or null (then the URL is asked for, unless it failed).
   path(url) {
     if (!url) return null;
     const name = avatarName(url), file = this.files?.get(name);
@@ -30,7 +27,6 @@ export class AvatarCache {
     return null;
   }
 
-  // Starts reading the folder, then downloads, a few at a time. cx: to redraw when one lands.
   pump(cx) {
     if (checking()) return;
     if (!this.files) { this.readFolder(cx); return; }
@@ -65,7 +61,6 @@ export class AvatarCache {
   }
 }
 
-// curl → a temporary file → checked → <name>.<ext>. Returns the file name, or null.
 async function download(name, url) {
   if (!/^https?:\/\//i.test(url)) return null;
   const dir = root(), part = `${dir}/${name}.part`;

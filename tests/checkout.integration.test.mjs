@@ -1,5 +1,3 @@
-// checkout() against real git and jj, on throwaway repositories: a bare "GitLab" with a branch
-// and a merge-request ref, cloned once with git and once with jj. Skips jj when it is absent.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -81,6 +79,5 @@ test("jj: fetch, track, new change on the bookmark", { skip: !hasJj && "jj not i
   const parent = await sh(clone, "jj", "log", "--no-graph", "-r", "@-", "-T", "bookmarks.map(|b| b.name()).join(\",\")");
   assert.match(parent, /feat\/x/);
   assert.equal(await sh(clone, "jj", "file", "show", "-r", "@", "a.txt"), "feature");
-  // Again: already tracked is fine.
   assert.match(await checkout(exec, repo, remote, mr), /bookmark feat\/x/);
 });

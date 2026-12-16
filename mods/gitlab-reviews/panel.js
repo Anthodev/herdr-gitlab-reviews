@@ -1,6 +1,3 @@
-// The panel: the person's open merge requests on the GitLab of the focused folder, in three
-// views (All, Created, Assigned), with the pipeline's state, and actions on the selected one.
-
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
@@ -41,7 +38,6 @@ function actionTip(a) {
 // GitLab's rate limits count per person and instance (and machine: its glab login).
 const holdKey = (ctx) => `${ctx?.on ?? ""}|${ctx?.host ?? ""}`;
 
-// What to do about a failed list.
 function errorHint(error) {
   if (/was not found/.test(error)) return "Then refresh (r).";
   if (/rate limit/.test(error)) return "The panel asks again by itself then; a refresh waits too.";
@@ -93,9 +89,7 @@ export class Panel {
     else if (c.startsWith("act:")) this.actSelected(c.slice(4), cx);
   }
 
-  // Each second: new settings, an MR a dialog changed, another folder, or the refresh is due.
-  // Herdr keeps a hidden copy alive with its timers: hidden, it runs nothing (no glab, no git),
-  // and what came due meanwhile runs the first second it is back on screen.
+  // Herdr keeps hidden copies and their timers alive; defer work until the panel is shown.
   tick(cx) {
     if (!this.cfg) return;
     const rev = shared(KEY.rev) ?? 0, stale = shared(KEY.stale) ?? 0;
@@ -123,7 +117,6 @@ export class Panel {
     return inLayout === null;
   }
 
-  // Reads the settings file; true when its text changed since the last read.
   async readConfig() {
     const text = await readConfigText();
     if (this.cfg && text === this.cfgText) return false;
@@ -154,7 +147,6 @@ export class Panel {
     toast("GitLab reviews", `GitLab's rate limit is reached: next try at ${clock(hold.until)}`, "warning");
   }
 
-  // The rate-limit pause for this context's instance, while it lasts.
   holdOf(ctx) {
     const h = ctx ? this.held.get(holdKey(ctx)) : null;
     return h && Date.now() < h.until ? h : null;
@@ -182,7 +174,6 @@ export class Panel {
     });
   }
 
-  // A resolved folder: fetch unless its answer is still fresh.
   enter(ctx, cfg, force, cx) {
     const ctxKey = `${ctx.on ?? ""}|${ctx.host}|${cfg.scope === "project" ? ctx.path ?? "" : "*"}`;
     const changed = ctxKey !== this.ctxKey;
@@ -196,7 +187,6 @@ export class Panel {
     cx.notify();
   }
 
-  // In the project scope, a remote known not to be GitLab (github.com…) is not asked.
   notGitlab() {
     const c = this.ctx;
     return this.cfg?.scope === "project" && Boolean(c?.remote) && hostVerdict(c.remote.host, this.cfg, knownHosts()) === false;
@@ -256,7 +246,6 @@ export class Panel {
 
   openSettings() { openOverlay({ mod: NAME, kind: "dialog", width: 620, height: 720, props: { dialog: "settings" } }); }
 
-  // ── actions ──────────────────────────────────────────────────────────────────────────
   canCheckout(m) {
     const c = this.ctx;
     return Boolean(c?.root && c.remote && (c.path === m.project));
@@ -290,7 +279,6 @@ export class Panel {
     });
   }
 
-  // ── keyboard ─────────────────────────────────────────────────────────────────────────
   // A command on the selected MR (keys.json "gitlab-reviews.act:approve"); refused ones are silent.
   actSelected(what, cx) {
     const m = this.shown.find((x) => x.key === this.selected);
@@ -324,7 +312,6 @@ export class Panel {
     cx.notify();
   }
 
-  // ── drawing ──────────────────────────────────────────────────────────────────────────
   header(t, n) {
     return h_flex().h(42).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border)
       .child(image(ICON("gitlab-color")).size(16).flex_none())
@@ -379,8 +366,6 @@ export class Panel {
         { tip: actionTip(a) })));
   }
 
-  // The author: their avatar once downloaded (avatar-cache.js), their initials until then or
-  // when avatars are off or can't be had (a private instance's need a login).
   avatar(t, m) {
     const url = this.cfg?.avatars ? absoluteAvatar(m.authorAvatar, this.ctx?.host) : null;
     const path = url ? this.avatars.path(url) : null;
@@ -390,7 +375,6 @@ export class Panel {
     return box.flex().items_center().justify_center().bg(t.raised).text_size(8.5).text_color(t.muted).child(initials(m.authorName, m.author));
   }
 
-  // A group's title in the All view, over its first row: its name, its count and a hairline.
   heading(t, g) {
     return h_flex().px(8).pt(g.first ? 2 : 10).pb(2).gap(6).items_center().text_size(11).text_color(t.dim)
       .child(div().flex_none().child(g.label))
@@ -439,7 +423,6 @@ export class Panel {
       .when(sel, (el) => el.child(this.actions(t, m)));
   }
 
-  // Why nothing can be listed for this folder, or null.
   blocked(t) {
     const c = this.ctx, cfg = this.cfg;
     if (!cfg || !c) return this.note(t, "Looking for the repository…");
@@ -455,7 +438,6 @@ export class Panel {
     if (stop) return stop;
     if (!entry?.mrs) return entry?.error ? this.note(t, entry.error, errorHint(entry.error)) : this.note(t, "Loading merge requests…");
     const mine = filterMrs(entry.mrs, cfg);
-    // All: what you created, then what waits on you, titled when both are there.
     const groups = this.view === "all" ? groupAll(mine) : [{ id: this.view, label: "", mrs: inView(mine, this.view) }];
     const titled = groups.length > 1;
     this.shown = groups.flatMap((g) => g.mrs); // the keys' order: as drawn

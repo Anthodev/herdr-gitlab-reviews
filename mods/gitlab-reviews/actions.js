@@ -1,13 +1,9 @@
-// What a merge request's buttons do: open it in the browser, approve or unapprove it, comment
-// on it, and the custom actions of the settings (an agent with a prompt, or a shell command).
-
 import { exec, run, notify, window, knownAgents } from "herdr";
 import { approveArgs, noteArgs, glabError } from "./gitlab.js";
 import { fillPrompt, shellArgv } from "./template.js";
 
 export const message = (e) => String(e?.message ?? e);
 
-// Runs glab; a missing glab becomes a sentence about installing it.
 export async function glab(cfg, args, opts) {
   try { return await exec(cfg.glab, args, opts); } catch (e) {
     const m = message(e);
@@ -17,7 +13,6 @@ export async function glab(cfg, args, opts) {
   }
 }
 
-// The program that opens a URL in the browser, by platform (Linux and others: xdg-open).
 const OPENER = { macos: ["open"], windows: ["rundll32", "url.dll,FileProtocolHandler"] };
 
 // A local browser opens the URL (on this computer, whatever machine the space is on).
@@ -46,7 +41,6 @@ function agentStart(argv, task) {
   return PROMPT_FLAG[prog] ? { argv: [...argv, PROMPT_FLAG[prog], task] } : { argv, task };
 }
 
-// The agent an action names (programs.json key or its display name), else the first installed.
 export function chooseAgent(list, wanted) {
   const w = String(wanted ?? "").trim().toLowerCase();
   const installed = list.filter((a) => a.installed);
@@ -75,7 +69,6 @@ export async function runCustom(action, mr, ctx) {
   return null;
 }
 
-// A new tab's arguments, started in the repository when there is one (else Herdr's default).
 function inFolder(args, root) {
   if (root) args.folder = root;
   return args;

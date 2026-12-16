@@ -1,5 +1,3 @@
-// The comment dialog: one plain note on a merge request (not on a line), sent through glab.
-
 import { div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, setShared, checking } from "herdr";

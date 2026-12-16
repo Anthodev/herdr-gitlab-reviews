@@ -1,6 +1,3 @@
-// The mod's settings: defaults, and the normalization of what the file holds. Pure (no
-// "herdr" import), so tests/config.test.mjs runs it in node.
-//
 // The file is <appHome>/data/gitlab-reviews.json. It never holds a credential: requests go
 // through the `glab` CLI, which keeps its own tokens (`glab auth login`).
 
@@ -37,7 +34,6 @@ export const DEFAULTS = {
 const str = (v, d = "") => (typeof v === "string" ? v.trim() : d);
 const bool = (v, d) => (typeof v === "boolean" ? v : d);
 
-// "a, b ,,c" or ["a", " b"] → ["a", "b", "c"]
 export function labelList(v) {
   let parts = [];
   if (Array.isArray(v)) parts = v;
@@ -58,7 +54,6 @@ export function normalizeAction(a) {
   };
 }
 
-// Whatever the file holds (or null) → a complete, valid config.
 export function normalizeConfig(raw) {
   const c = raw && typeof raw === "object" ? raw : {};
   const n = Math.round(Number(c.refreshSeconds));

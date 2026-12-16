@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// Release gate: the tagged commit must have a successful CI run (ci.yml) from a push to
-// develop. Read-only: it never creates, reruns or cancels anything.
-//
-// Contract (same as Anthodev/furami's scripts/check_release_ci.py):
-// - ask `gh run list` for ci.yml runs on develop, event push, for one full 40-hex SHA;
-// - fail closed on a gh error, malformed JSON, no run, a run for another commit, branch or
-//   event, an unfinished run or any conclusion but success;
-// - print the run's URL on success and on failure.
-//
 // Usage: node scripts/check-release-ci.mjs --repository OWNER/REPO --commit <sha>
 
 import { execFileSync } from "node:child_process";
@@ -25,7 +16,6 @@ export function validateInputs(repository, commit) {
   return commit.toLowerCase();
 }
 
-// gh's JSON answer → the run's URL when it is a successful develop push run of `expected`.
 export function checkRuns(output, expected) {
   let runs;
   try { runs = JSON.parse(output); } catch (e) { throw new ReleaseCIError(`gh returned invalid JSON: ${e.message}`); }

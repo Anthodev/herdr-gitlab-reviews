@@ -1,19 +1,5 @@
 #!/usr/bin/env node
-// Extract a release's notes from the CHANGELOG.md of the commit it is built from.
-//
-// Contract (same as Anthodev/furami's scripts/release_notes.py):
-// - Strict tag format: vMAJOR.MINOR.PATCH, optionally -rc.N (N >= 1), no leading zeros, nothing
-//   else (no build metadata, no trailing newline).
-// - Only the exact version section is extracted: v1.1.0-rc.1 reads `## [1.1.0-rc.1]`, never
-//   `[Unreleased]` nor the stable section.
-// - A tagged release must equal refs/tags/<tag>^{commit} (lightweight or annotated). An untagged
-//   rehearsal must name a full commit SHA.
 // - The changelog is read from that commit with `git show`, never from the working tree.
-// - The heading must be `## [<version>]` exactly, with an optional ` - date` suffix: 1.2.0 never
-//   matches 1.20.0.
-// - The body runs to the next level-two heading outside fenced code blocks.
-// - A missing, empty or duplicate section is fatal. There is no fallback to generated notes.
-//
 // Usage: node scripts/release-notes.mjs --tag v1.0.0 --commit <sha> --output notes.md [--untagged]
 
 import { execFileSync } from "node:child_process";
@@ -43,7 +29,6 @@ function fenceOpen(line) {
   return [char, m[1].length];
 }
 
-// A closing fence: 0-3 spaces, the same character, at least as long, nothing else but spaces.
 function fenceClose(line, [char, length]) {
   const s = line.replace(/^ {0,3}/, "").trimEnd();
   return s.length >= length && [...s].every((c) => c === char);
@@ -65,7 +50,6 @@ function walk(lines, visit) {
   }
 }
 
-// The body of the unique `## [version]` section. Pure: no git, no file.
 export function extractReleaseNotes(changelog, version) {
   const lines = String(changelog).replace(/\r\n?/g, "\n").split("\n");
   const found = [];
@@ -83,7 +67,6 @@ export function extractReleaseNotes(changelog, version) {
   return `${text}\n`;
 }
 
-// The version a tag names ("v1.2.0-rc.1" → "1.2.0-rc.1"), and whether it is a release candidate.
 export function parseTag(tag) {
   const m = TAG_RE.exec(String(tag));
   if (!m) throw new ReleaseNotesError(`'${tag}' is not a release tag (vX.Y.Z or vX.Y.Z-rc.N, no leading zeros)`);

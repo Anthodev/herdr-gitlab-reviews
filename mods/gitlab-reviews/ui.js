@@ -1,5 +1,3 @@
-// Small drawing helpers shared by the panel and the dialogs. Everything takes theme() colors.
-
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme } from "herdr";
@@ -12,12 +10,10 @@ export const colors = () => theme();
 const HEX = /^#[0-9a-f]{3,8}$/i;
 export const hex = (c, fallback) => (HEX.test(String(c ?? "")) ? c : fallback);
 
-// A pipeline tone (gitlab.js pipelineInfo) → a theme color.
 export function toneColor(t, tone) {
   return { ok: t.ansi2, bad: t.ansi1, busy: t.ansi4, wait: t.ansi3, manual: t.ansi5, off: t.dim }[tone] ?? t.dim;
 }
 
-// A clickable chip with an optional icon. opts: { disabled, busy, tip, primary, danger }.
 export function button(t, id, label, icon, onClick, opts = {}) {
   const off = Boolean(opts.disabled || opts.busy);
   const fg = opts.primary ? t.solid_foreground ?? t.accent_foreground : opts.danger ? t.ansi1 : t.foreground;
@@ -33,7 +29,6 @@ export function button(t, id, label, icon, onClick, opts = {}) {
     .when(Boolean(label), (el) => el.child(div().truncate().child(label)));
 }
 
-// A square icon button.
 export function iconButton(t, id, icon, tip, onClick, { active = false, spin = false } = {}) {
   return div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
     .text_color(active ? t.accent : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
@@ -53,7 +48,6 @@ export function segmented(t, prefix, items, chosen, pick) {
   }));
 }
 
-// An on/off switch.
 export function toggle(t, id, on, flip) {
   return div().id(id).w(30).h(18).flex_none().rounded(9).p(2).cursor_pointer().flex().items_center()
     .bg(on ? t.solid ?? t.accent : t.raised).border_1().border_color(on ? t.solid ?? t.accent : t.border)

@@ -1,6 +1,3 @@
-// The settings dialog: refresh delay, scope, filters, instance, remote, glab, custom actions.
-// Saved to data/gitlab-reviews.json (store.js); every panel reads it again.
-
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, knownAgents, checking } from "herdr";
@@ -77,7 +74,6 @@ export class SettingsDialog {
     });
   }
 
-  // ── drawing ──────────────────────────────────────────────────────────────────────────
   input(t, state) {
     return div().h(28).px(8).flex().items_center().rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background)
       .child(Input.new(state).flex_1().h_full().text_size(12.5));
