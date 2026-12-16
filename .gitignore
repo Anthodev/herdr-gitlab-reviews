@@ -1,0 +1,39 @@
+# Herdr app: type declarations it writes into each mod folder (gpui-kit.d.ts, regenerated on
+# start). The mod's jsconfig.json is kept: its compiler options are this repo's choice.
+mods/*/*.d.ts
+
+# Herdr app: what the mod writes at runtime lives in ~/.config/herdr-app/data/,
+# never here; keep stray copies out if a home is pointed at this repo
+data/
+*.error
+
+# Node (tests only: `node --test`, no dependencies)
+node_modules/
+npm-debug.log*
+coverage/
+.nyc_output/
+
+# Secrets: the mod uses glab's own login and needs none
+.env
+.env.*
+*.pem
+*.key
+
+# Local agent and editor state
+.claude/settings.local.json
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Scratch
+*.log
+*.tmp
+*.part
+tmp/

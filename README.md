@@ -1,0 +1,361 @@
+<h1 align="center">GitLab Reviews for Herdr</h1>
+
+<p align="center"><b>Your GitLab merge requests in a Herdr app panel.</b><br>
+The ones you created and the ones waiting on you, with their pipelines, one click from checkout,
+review, approval or comment.</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Anthodev/herdr-gitlab-reviews"></a>
+  <img alt="Herdr app 0.1.21" src="https://img.shields.io/badge/Herdr%20app-0.1.21-555">
+  <img alt="Requires glab" src="https://img.shields.io/badge/requires-glab-FC6D26?logo=gitlab&logoColor=white">
+  <img alt="gitlab.com and self-managed" src="https://img.shields.io/badge/GitLab-gitlab.com%20%7C%20self--managed-FC6D26">
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#place-it-in-your-layout">Layout</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#development">Development</a>
+</p>
+
+<p align="center"><img src="assets/preview.png" width="438" alt="The GitLab panel: All view with a Created group and an Assigned group, each merge request with its author's avatar, pipeline dot, branch, labels and approvals; the selected one shows Open, Checkout, Approve, Comment, copy link and Review with an agent"></p>
+
+> [!NOTE]
+> Early mod, built and tried on Linux. The panel, the checkout (git and jj) and the rate limit
+> handling are tested against a fake `glab` and real repositories, not yet against every GitLab
+> version; macOS and Windows are untested. The screenshots use demo data.
+
+## About
+
+`gitlab-reviews` is a mod for the [Herdr](https://herdr.dev) desktop app. It follows the focused
+terminal: inside a repository whose remote is on GitLab, gitlab.com or a self-managed instance, it
+lists the open merge requests of that project that concern you, shows where their pipelines stand,
+and acts on the one you select.
+
+```text
+focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote URL ──▶ host + project path
+                                                                        │
+                       glab api graphql (currentUser: authored, assigned, review requests)
+                                                                        ▼
+                               panel: All · Created · Assigned  ──▶ actions on the selected MR
+```
+
+**No token, no OAuth app, no secret in the mod: `glab` holds your credentials, the mod only runs it.**
+
+## Features
+
+- **Three views.** All, Created and Assigned, with their counts, in a switch at the top of the
+  panel. All shows two groups under a discreet heading: what you created (self-assigned too), then
+  what others created and waits on you. Assigned includes review requests (a setting).
+- **Pipelines at a glance.** A dot per merge request: passed, failed, running (pulsing), pending,
+  manual, canceled or skipped; an empty ring when there is none.
+- **Who and what.** The author's avatar (initials until it is downloaded, or when it can't be), a
+  Draft badge, branch → target, your role (assigned, review), labels in their GitLab colors,
+  comments, conflicts, and who approved.
+- **Checkout.** In a jj repository: fetch the bookmark, track it and `jj new` on it. In a git one:
+  fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
+  comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).
+- **Approve, unapprove, comment.** Shown only when GitLab says you may. A comment is a plain note
+  on the merge request, not on a line.
+- **Custom actions.** Start an agent with a prompt, or run a shell command, for the selected merge
+  request, with its number, branch or URL filled in. A "Review with an agent" action comes set up.
+- **Open in the browser, copy the link.**
+- **Filters.** Drafts on or off, labels to keep, labels to hide, this project or all of them.
+- **Quiet.** One request per refresh, none while the panel is hidden, and a pause with "paused
+  until HH:MM" when GitLab's rate limit answers.
+- **Any machine.** In a space on another machine, `glab`, `git` and `jj` run there; the browser
+  opens here.
+
+## Install
+
+Tell your Herdr agent:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/Anthodev/herdr-gitlab-reviews
+```
+
+The agent follows [RECIPE.md](RECIPE.md): it checks `glab`, installs the mod, checks it and asks
+where to place it.
+
+### Requirements
+
+- **Herdr app** with mods (written against 0.1.21).
+- **[glab](https://gitlab.com/gitlab-org/cli)**, GitLab's CLI, on the `PATH` of the machine the
+  space runs on (or its full path in the settings), logged in to each instance you use:
+
+  ```sh
+  brew install glab                                  # or your package manager
+  glab auth login                                    # gitlab.com
+  glab auth login --hostname gitlab.example.com      # a self-managed instance
+  glab auth status                                   # check
+  ```
+
+  Listing needs the `read_api` scope. Approve and Comment need `api`; without it GitLab refuses
+  and the panel says so.
+- **git**, **jj** for jj repositories (colocated or not), **curl** for avatars.
+
+### By hand
+
+```sh
+git clone https://github.com/Anthodev/herdr-gitlab-reviews.git ~/src/herdr-gitlab-reviews
+~/src/herdr-gitlab-reviews/link.sh       # links mods/gitlab-reviews into ~/.config/herdr-app/mods
+herdr-app check ~/.config/herdr-app/mods/gitlab-reviews
+```
+
+`link.sh` never replaces an existing file or a link that points elsewhere, and follows
+`$HERDR_APP_HOME`. Copying `mods/gitlab-reviews/` into `~/.config/herdr-app/mods/` works too.
+
+The first time Herdr sees the mod, it docks it as a 380 px column on the right of the shown layout.
+After that the layout owns it: move it, resize it, or put it in a stack as below.
+
+## Place it in your layout
+
+As a child of a side panel's stack, beside Files or Search:
+
+```json
+{ "id": "gitlab", "type": "block", "content": { "mod": "gitlab-reviews" } }
+```
+
+### The icon, in color on GitLab only
+
+The mod ships GitLab's tanuki twice: `mods/gitlab-reviews/gitlab.svg`, one color for `svg()` to
+tint like your other buttons, and `gitlab-color.svg`, orange, for `image()`. A tab bar that draws
+panel buttons can show the orange one when the focused repository is on GitLab and the tinted one
+otherwise. It needs the probe, a block that draws nothing and follows the focused folder even
+while the panel is closed (a panel only starts the first time it shows):
+
+```json
+{ "id": "gitlab-probe", "type": "block", "content": { "mod": "gitlab-reviews", "props": { "part": "probe" } }, "size": { "px": 0 } }
+```
+
+The probe publishes `shared("gitlab-reviews.here")`:
+
+| Field | |
+|---|---|
+| `gitlab` | `true`: on GitLab; `false`: not in a repository, no parsable remote, or not GitLab; `null`: being checked |
+| `host`, `path` | the remote's host and project path (`null` without a remote) |
+| `root` | the repository's root (`null` outside one) |
+
+```js
+const here = shared("gitlab-reviews.here");
+const icon = here?.gitlab === true
+  ? image("mods/gitlab-reviews/gitlab-color.svg").size(14)
+  : svg("mods/gitlab-reviews/gitlab.svg").size(14);
+```
+
+A host is GitLab when its name says so (`gitlab.com`, `gitlab.corp.io`, `corp-gitlab.example`),
+when it is the settings' GitLab host, or once GitLab's API answered for it: the panel's list, or
+`glab api --hostname <host> version`, asked once by the probe, so a self-managed instance under
+another name is recognized when glab is logged in to it. github.com, bitbucket.org, codeberg.org
+and a few others are never asked. Confirmed hosts are kept in `shared("gitlab-reviews.hosts")`.
+
+## Usage
+
+Click a merge request to select it: its actions appear under it. Click it again to fold them.
+
+| Key, panel focused | Does |
+|---|---|
+| `↑` `↓`, `j` `k` | select the previous or next merge request |
+| `Enter` | open the selected one in the browser |
+| `c` | check it out |
+| `r` | refresh now, after reading a settings file edited by hand; ignored while a request runs |
+| `Esc` | clear the selection |
+
+Commands, for `keys.json` and the command palette (refresh, settings and the views are listed in
+the palette):
+
+| Command | Does |
+|---|---|
+| `gitlab-reviews.refresh` | refresh |
+| `gitlab-reviews.settings` | open the settings |
+| `gitlab-reviews.view:all`, `view:created`, `view:assigned` | switch view |
+| `gitlab-reviews.next`, `gitlab-reviews.prev` | move the selection |
+| `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `comment`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
+
+```json
+{ "global": { "ctrl-alt-g": "gitlab-reviews.view:assigned", "ctrl-alt-a": "gitlab-reviews.act:custom:0" } }
+```
+
+Commands reach the panel only while it shows.
+
+## Configuration
+
+<p align="center"><img src="assets/settings.png" width="520" alt="The settings dialog: refresh delay, project or all projects, drafts, review requests, avatars, label filters, GitLab host, git remote and glab command"></p>
+
+The gear at the top of the panel opens the settings. They are saved to
+`~/.config/herdr-app/data/gitlab-reviews.json`, which you may also edit by hand (then press `r`).
+
+| Setting | Default | |
+|---|---|---|
+| `refreshSeconds` | `120` | 30 to 3600; only while the window and the panel show |
+| `scope` | `"project"` | `"project"`: the focused folder's GitLab project; `"all"`: every project of the instance |
+| `includeDrafts` | `true` | show draft merge requests |
+| `includeReviewRequests` | `true` | list review requests in Assigned |
+| `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded |
+| `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
+| `excludeLabels` | `[]` | hide merge requests with one of these labels |
+| `hostname` | `""` | the GitLab host; empty: the remote's. Set it when the API host differs from the SSH remote's, or for `"all"` outside a repository (empty there: glab's default host) |
+| `remote` | `"origin"` | the remote to read; another one that parses as GitLab is used when it is missing |
+| `glab` | `"glab"` | the glab command, or its full path |
+| `actions` | one agent review | custom actions, below |
+
+```json
+{
+  "refreshSeconds": 120,
+  "scope": "project",
+  "includeDrafts": false,
+  "excludeLabels": ["wip"],
+  "actions": [
+    {
+      "name": "Review with an agent",
+      "kind": "agent",
+      "agent": "claude",
+      "command": "Review the GitLab merge request !{iid} ({url}): branch {branch} into {target}. Read the diff with `glab mr diff {iid}`, then report bugs, risks and suggestions by severity.",
+      "where": "terminal"
+    },
+    {
+      "name": "Diff",
+      "kind": "shell",
+      "command": "glab mr diff {iid} | less -R",
+      "where": "terminal"
+    }
+  ]
+}
+```
+
+### Custom actions
+
+| Field | |
+|---|---|
+| `name` | the button's label |
+| `kind` | `"agent"`: a new tab with an agent and the prompt as its first message; `"shell"`: a command run by `sh -c` |
+| `agent` | agent kind only: a key of Herdr's known agents (`claude`, `codex`, `pi`…; the settings list the installed ones); empty: the first installed |
+| `command` | the prompt, or the shell command |
+| `where` | shell kind only: `"terminal"`, a new tab that stays open until Enter, or `"background"`, whose last output line shows in a notification |
+
+Placeholders, in prompts and commands: `{iid}`, `{ref}` (`!12`), `{title}`, `{url}`, `{branch}`,
+`{target}`, `{project}`, `{author}`, `{host}` and `{folder}` (the repository's root).
+
+In a prompt they are replaced by their value. In a shell command they become quoted variables
+(`{branch}` → `"$MR_BRANCH"`) whose values come through the environment, so a title holding `$(…)`
+or quotes never runs: don't quote them again. The variables are `MR_IID`, `MR_REF`, `MR_TITLE`,
+`MR_URL`, `MR_BRANCH`, `MR_TARGET`, `MR_PROJECT`, `MR_AUTHOR`, `MR_HOST` and `MR_FOLDER`, also
+usable directly. Actions run in the repository's root when there is one.
+
+## Privacy
+
+The mod keeps no token. It runs `glab api graphql` for the lists, `glab api -X POST` on
+`…/approve`, `…/unapprove` and `…/notes` for the actions, and `git` and `jj` in your repository.
+With `avatars` on, it also downloads each author's avatar once with `curl`, without your token,
+from GitLab or from Gravatar where GitLab points, into
+`~/.config/herdr-app/data/gitlab-reviews/avatars/`. Nothing else leaves your machine, and the
+settings file holds only the settings above.
+
+A self-managed instance that hides avatars from visitors answers a sign-in page instead of an
+image: the mod checks the bytes, keeps nothing and shows initials.
+
+## Performance and rate limits
+
+- **Hidden, it does nothing.** Herdr keeps a hidden panel alive with its timers. The panel reads
+  the layout every second and runs no `glab`, `git` or `jj` while it is not on screen or the
+  window is hidden; a refresh that came due meanwhile runs the second it shows again.
+- **One request per refresh.** One GraphQL query fetches the three lists. Its complexity is 179 on
+  gitlab.com, under the limit per query (200 anonymous, 250 logged in).
+- **Local commands on a repository change only.** Moving within a repository runs nothing;
+  entering another runs `jj root`, `git rev-parse` and `git remote -v`, a few ms each.
+- **Drawing.** About 1 ms for 15 merge requests, 9 ms for the worst case of 150.
+- **No piling up.** A refresh is ignored while a request runs. Avatars download three at a time,
+  once each, only while the panel shows.
+- **Rate limits.** At most 120 requests an hour (30 s delay), far below GitLab's limits
+  (gitlab.com Free: 5,000 an hour and 100 a minute per user; self-managed: off by default, 7,200
+  an hour when an admin turns it on). The quota is shared with everything else that uses your
+  account, agents running `glab` included. When GitLab answers 429, the panel keeps its list, shows
+  "paused until HH:MM" and asks that instance nothing more until then: as long as GitLab said
+  (`Retry-After` or `RateLimit-Reset`, which recent glab versions print), else twice the refresh
+  delay (2 min at least), doubling on each 429 in a row up to 30 min.
+
+## Limitations
+
+- Each list shows the 50 most recently updated open merge requests.
+- In the project scope, the focused folder must be inside a repository with a GitLab remote.
+- Checkout needs the focused repository to be the merge request's project. With jj, a fork's merge
+  request can't be checked out (jj fetches branches, not GitLab's merge-request refs): use git or
+  `glab mr checkout`.
+- A git checkout over local changes that would be overwritten fails with git's message; nothing is
+  stashed for you.
+- Approve and Comment depend on GitLab's permissions and your token's scope; the buttons follow
+  what GitLab reports.
+
+## Update and uninstall
+
+**Update:** `git pull` in the clone. Herdr doesn't notice changes inside a linked mod folder: make
+the link again to load the new code,
+`ln -sfn "$(readlink ~/.config/herdr-app/mods/gitlab-reviews)" ~/.config/herdr-app/mods/gitlab-reviews`.
+A copy is copied again. Your settings stay: they live in `data/`, not in the mod.
+
+**Uninstall:** remove the `gitlab-reviews` blocks from your layout, then
+`rm ~/.config/herdr-app/mods/gitlab-reviews` (the link) and, if you want,
+`~/.config/herdr-app/data/gitlab-reviews.json` and `~/.config/herdr-app/data/gitlab-reviews/`.
+
+## Design principles
+
+- **glab owns the credentials.** The mod never sees a token; whatever glab can reach, it can list.
+- **Nothing runs unseen.** The panel does no work while hidden. Only the optional probe follows
+  the folder then, with local commands and at most one version check per unknown host.
+- **Values are data, never code.** A merge request's title or branch reaches a shell command
+  through the environment only.
+- **Follow the terminal.** The panel shows the project you are working in, not a dashboard to
+  configure.
+
+## Development
+
+The mod runs on Herdr's JavaScript runtime; Node is only for the tests, which need no package.
+
+```sh
+node --test tests/*.test.mjs                               # pure modules, and real git/jj checkouts
+(cd mods/gitlab-reviews && tsc -p jsconfig.json)           # types against Herdr's .d.ts
+herdr-app check ~/.config/herdr-app/mods/gitlab-reviews    # loads and renders the panel
+```
+
+Herdr writes `gpui-kit.d.ts` into the mod folder for editor types; it is gitignored.
+
+| File | |
+|---|---|
+| `main.js` | picks the face: panel, settings dialog, comment dialog or probe |
+| `panel.js` | the panel: folder → repository → remote, fetching, views, actions, keys |
+| `gitlab.js` | remote parsing, the GraphQL query, rows, groups, filters, glab argv, errors (pure) |
+| `repo.js` | jj/git detection, remotes, checkout (pure, `exec` injected) |
+| `detect.js` | folder → repository → host, and whether a host is GitLab (pure) |
+| `probe.js` | the probe: publishes `gitlab-reviews.here` |
+| `template.js` | placeholders for prompts and shell commands (pure) |
+| `config.js` | settings defaults and validation (pure) |
+| `actions.js` | browser, approve, comment, custom actions |
+| `settings.js`, `comment.js` | the dialogs |
+| `visibility.js` | whether the panel's block is on screen, from the layout tree (pure) |
+| `ratelimit.js` | GitLab's 429 as glab reports it, and the wait after one (pure) |
+| `avatar.js`, `avatar-cache.js` | avatar URL, file name, image check, initials (pure); avatars on disk |
+| `store.js`, `ui.js`, `location.js` | settings file, drawing helpers, the followed folder |
+
+## Acknowledgements
+
+- [Herdr](https://herdr.dev), its mod API and the `AGENTS.md` it writes for agents.
+- [Herdr Roundup](https://github.com/carstenlucke/herdr-roundup) by Carsten Lucke: the All/Changed
+  switch of its Files panel, which the views follow.
+- [Herdr Mods](https://github.com/munza/herdr-mods) by Tawsif Aqib and
+  [Herdr Space Folders](https://github.com/jankeesvw/herdr-space-folders) by Jankees van Woezik:
+  the install-by-agent recipe, and images fetched once with `curl` into the app's data folder.
+- [glab](https://gitlab.com/gitlab-org/cli), which does the talking to GitLab.
+
+GitLab and the tanuki logo are trademarks of GitLab Inc. This project is not affiliated with or
+endorsed by GitLab.
+
+## Contributing
+
+Issues and pull requests are welcome. Keep `node --test tests/*.test.mjs`, `tsc` and
+`herdr-app check` passing, and say in the pull request what you tried in a running Herdr app.
+
+## License
+
+[MIT](LICENSE).

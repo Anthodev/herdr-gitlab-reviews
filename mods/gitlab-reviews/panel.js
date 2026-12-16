@@ -1,0 +1,477 @@
+// The panel: the person's open merge requests on the GitLab of the focused folder, in three
+// views (All, Created, Assigned), with the pipeline's state, and actions on the selected one.
+
+import { div, svg, image } from "gpui-kit";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
+import { exec, spaces, panes, focused, window, layout, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
+import { NAME, ICON, KEY, readConfigText, knownHosts } from "./store.js";
+import { parseConfig } from "./config.js";
+import { VIEWS, displayTitle, groupAll, buildQuery, graphqlArgs, fromResponse, filterMrs, inView, counts, glabError, ago, pipelineInfo } from "./gitlab.js";
+import { checkout } from "./repo.js";
+import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
+import { glab, openUrl, setApproval, runCustom, toast, message } from "./actions.js";
+import { location } from "./location.js";
+import { blockShown } from "./visibility.js";
+import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./ratelimit.js";
+import { absoluteAvatar, initials } from "./avatar.js";
+import { AvatarCache } from "./avatar-cache.js";
+import { button, iconButton, segmented, toneColor, label, colors } from "./ui.js";
+
+const KEEP = 20; // contexts whose last answer stays in memory
+const AV = 18; // px, an author's avatar
+// The panel's blocks in a layout (not the probe's).
+const isPanelBlock = (c) => c?.mod === NAME && c.props?.part !== "probe";
+const EMPTY = { all: "No open merge request created by or assigned to you", created: "You have no open merge request", assigned: "No open merge request is assigned to you or awaits your review" };
+
+function whereText(c) {
+  if (c?.path) return c.path;
+  return c?.root ? "No GitLab remote" : "No repository";
+}
+
+function whenText(entry, loading) {
+  if (!entry?.at) return loading ? "loading…" : "";
+  return `updated ${ago(new Date(entry.at).toISOString())} ago`.replace("now ago", "just now");
+}
+
+function actionTip(a) {
+  if (a.kind === "agent") return `Start ${a.agent || "an agent"} with this prompt`;
+  return a.where === "background" ? "Run in the background" : "Run in a new terminal tab";
+}
+
+// GitLab's rate limits count per person and instance (and machine: its glab login).
+const holdKey = (ctx) => `${ctx?.on ?? ""}|${ctx?.host ?? ""}`;
+
+// What to do about a failed list.
+function errorHint(error) {
+  if (/was not found/.test(error)) return "Then refresh (r).";
+  if (/rate limit/.test(error)) return "The panel asks again by itself then; a refresh waits too.";
+  return "Check `glab auth status` in a terminal, then refresh.";
+}
+
+function failTitle(m, what) {
+  if (what === "checkout") return "Checkout failed";
+  if (what === "open") return "Could not open the browser";
+  return `!${m.iid}: ${what.startsWith("custom:") ? "action" : what} failed`;
+}
+
+
+export class Panel {
+  init(_props, cx) {
+    this.handle = cx.focus_handle();
+    this.scroll = ScrollHandle.new();
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem("prefs") ?? "{}"); } catch { /* defaults */ }
+    this.view = VIEWS.some(([v]) => v === prefs.view) ? prefs.view : "all";
+    this.cfg = null;
+    this.rev = shared(KEY.rev) ?? 0;
+    this.stale = shared(KEY.stale) ?? 0;
+    this.last = new Map(); // space id → last folder (location.js)
+    this.locKey = null; this.ctx = null; this.ctxKey = null;
+    this.cache = new Map(); // ctxKey → { user, mrs, at, error }
+    this.loading = false; this.selected = null; this.busy = new Map();
+    this.resolveSeq = 0; this.fetchSeq = 0; this.nextAt = 0; this.shown = [];
+    this.forceNext = false; // resolve and fetch at the next tick on screen (new settings, start)
+    this.held = new Map(); // holdKey → { until, level }: no request before `until`, after a 429
+    this.refreshing = false; // a manual refresh is reading the settings
+    this.avatars = new AvatarCache(); // rows ask while drawing; tick() downloads
+    if (checking()) { this.cfg = parseConfig(null); return; }
+    // A reload (a saved file) starts hidden copies too: they wait until they show.
+    cx.spawn(async (cx) => { await this.readConfig(); this.forceNext = true; this.tick(cx); });
+    cx.timer.every(1000, (cx) => this.tick(cx));
+    cx.spawn(async (cx) => {
+      for (;;) { this.command(await nextCommand(), cx); cx.notify(); }
+    });
+  }
+
+  // keys.json and the palette: "gitlab-reviews.<command>".
+  command(c, cx) {
+    if (c === "focus") this.handle.focus();
+    else if (c === "refresh") this.refresh(cx);
+    else if (c === "settings") this.openSettings();
+    else if (c.startsWith("view:")) this.setView(c.slice(5));
+    else if (c === "next" || c === "prev") this.move(c === "next" ? 1 : -1);
+    else if (c.startsWith("act:")) this.actSelected(c.slice(4), cx);
+  }
+
+  // Each second: new settings, an MR a dialog changed, another folder, or the refresh is due.
+  // Herdr keeps a hidden copy alive with its timers: hidden, it runs nothing (no glab, no git),
+  // and what came due meanwhile runs the first second it is back on screen.
+  tick(cx) {
+    if (!this.cfg) return;
+    const rev = shared(KEY.rev) ?? 0, stale = shared(KEY.stale) ?? 0;
+    if (rev !== this.rev) {
+      this.rev = rev;
+      cx.spawn(async (cx) => { await this.readConfig(); this.cache.clear(); this.forceNext = true; this.tick(cx); });
+      return;
+    }
+    if (stale !== this.stale) { this.stale = stale; this.nextAt = 0; }
+    if (window()?.visible === false || !this.isShown()) return;
+    const force = this.forceNext;
+    this.forceNext = false;
+    this.follow(cx, force);
+    if (!force && this.ctx && !this.loading && Date.now() >= this.nextAt) this.fetch(cx);
+    if (this.cfg.avatars && !this.holdOf(this.ctx)) this.avatars.pump(cx);
+  }
+
+  // On screen: its layout block shows (visibility.js), or it is a pane of the shown tab, or an
+  // overlay (in neither the layout nor the panes).
+  isShown() {
+    const inLayout = blockShown(layout(), isPanelBlock);
+    if (inLayout === true) return true;
+    const mine = panes().filter((p) => p.mod === NAME);
+    if (mine.length) return mine.some((p) => p.tab === focused()?.tab);
+    return inLayout === null;
+  }
+
+  // Reads the settings file; true when its text changed since the last read.
+  async readConfig() {
+    const text = await readConfigText();
+    if (this.cfg && text === this.cfgText) return false;
+    this.cfgText = text; this.cfg = parseConfig(text);
+    return true;
+  }
+
+  // A refresh asked for (button, r, command): a file edited by hand is read again first.
+  // Dropped while a request runs; while GitLab's rate limit holds, it only says until when.
+  refresh(cx) {
+    if (!this.cfg || this.loading || this.refreshing) return;
+    this.refreshing = true;
+    cx.spawn(async (cx) => {
+      try {
+        if (await this.readConfig()) { this.cache.clear(); this.follow(cx, true); } else this.manualFetch(cx);
+      } finally { this.refreshing = false; }
+      cx.notify();
+    });
+  }
+
+  // While the rate limit holds, a press only says until when: one toast at a time (a toast
+  // lasts 3 s), not one per press.
+  manualFetch(cx) {
+    const hold = this.holdOf(this.ctx);
+    if (!hold) { this.fetch(cx); return; }
+    if (Date.now() - (this.holdToldAt ?? 0) < 3000) return;
+    this.holdToldAt = Date.now();
+    toast("GitLab reviews", `GitLab's rate limit is reached: next try at ${clock(hold.until)}`, "warning");
+  }
+
+  // The rate-limit pause for this context's instance, while it lasts.
+  holdOf(ctx) {
+    const h = ctx ? this.held.get(holdKey(ctx)) : null;
+    return h && Date.now() < h.until ? h : null;
+  }
+
+  // A 429: pause this instance (GitLab's Retry-After, else a growing delay). Returns the wait (s).
+  hold(ctx, cfg, r) {
+    const k = holdKey(ctx), level = (this.held.get(k)?.level ?? 0) + 1;
+    const wait = backoffSeconds(level, cfg.refreshSeconds, retryAfter(r));
+    this.held.set(k, { until: Date.now() + wait * 1000, level });
+    return wait;
+  }
+
+  // The focused folder → its repository, remote and GitLab host (only when it left the repo).
+  follow(cx, force) {
+    const loc = location({ spaces, panes, focused }, this.last);
+    const key = `${loc.on ?? ""}:${loc.cwd ?? ""}`;
+    if (!force && key === this.locKey) return;
+    this.locKey = key;
+    if (!force && this.ctx && loc.on === this.ctx.on && inside(loc.cwd, this.ctx.root)) return;
+    const s = ++this.resolveSeq, cfg = this.cfg;
+    cx.spawn(async (cx) => {
+      const ctx = await resolveHere(exec, cfg, loc);
+      if (s === this.resolveSeq) this.enter(ctx, cfg, force, cx);
+    });
+  }
+
+  // A resolved folder: fetch unless its answer is still fresh.
+  enter(ctx, cfg, force, cx) {
+    const ctxKey = `${ctx.on ?? ""}|${ctx.host}|${cfg.scope === "project" ? ctx.path ?? "" : "*"}`;
+    const changed = ctxKey !== this.ctxKey;
+    this.ctx = ctx; this.ctxKey = ctxKey;
+    if (changed || force) {
+      this.selected = null;
+      const had = this.cache.get(ctxKey);
+      this.nextAt = had && !force ? had.at + cfg.refreshSeconds * 1000 : 0;
+      if (!had || force || Date.now() >= this.nextAt) this.fetch(cx);
+    }
+    cx.notify();
+  }
+
+  // In the project scope, a remote known not to be GitLab (github.com…) is not asked.
+  notGitlab() {
+    const c = this.ctx;
+    return this.cfg?.scope === "project" && Boolean(c?.remote) && hostVerdict(c.remote.host, this.cfg, knownHosts()) === false;
+  }
+
+  canFetch() { return Boolean(this.cfg && this.ctx && (this.cfg.scope === "all" || this.ctx.path) && !this.notGitlab()); }
+
+  // GitLab answered: its hosts count as GitLab's from now on (detect.js, the probe).
+  confirm(cfg, ctx) {
+    let known = addHost(knownHosts(), ctx.host);
+    if (cfg.scope === "project") known = addHost(known, ctx.remote?.host);
+    if (known !== knownHosts()) setShared(KEY.hosts, known);
+  }
+
+  // Every automatic request goes through here: none while the instance's rate limit holds.
+  fetch(cx) {
+    if (!this.canFetch()) return;
+    const hold = this.holdOf(this.ctx);
+    if (hold) { this.nextAt = hold.until; return; } // before ++fetchSeq: a running request still ends `loading`
+    const cfg = this.cfg, ctx = this.ctx, key = this.ctxKey, s = ++this.fetchSeq;
+    this.loading = true;
+    this.nextAt = Date.now() + cfg.refreshSeconds * 1000;
+    cx.spawn(async (cx) => {
+      const vars = cfg.scope === "project" ? { projectPath: ctx.path } : {};
+      const r = await glab(cfg, graphqlArgs(ctx.host, buildQuery(cfg), vars), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
+      let wait = 0;
+      if (isRateLimited(r)) wait = this.hold(ctx, cfg, r);
+      else this.held.delete(holdKey(ctx));
+      const entry = this.entryOf(r, this.cache.get(key) ?? {}, cfg, ctx, wait);
+      this.cache.delete(key); this.cache.set(key, entry);
+      while (this.cache.size > KEEP) this.cache.delete(this.cache.keys().next().value);
+      if (s === this.fetchSeq) { this.loading = false; this.nextAt = Date.now() + (wait || cfg.refreshSeconds) * 1000; }
+      cx.notify();
+    });
+  }
+
+  // glab's answer → a cache entry. A failure keeps the last list, with the error beside it.
+  // wait: seconds of rate-limit pause (0: none).
+  entryOf(r, old, cfg, ctx, wait) {
+    const at = Date.now();
+    if (wait) return { ...old, error: pausedText(wait, at), at };
+    if (r.code === 0) {
+      try {
+        const entry = { ...fromResponse(JSON.parse(r.stdout)), error: null, at };
+        this.confirm(cfg, ctx);
+        return entry;
+      } catch (e) { return { ...old, error: message(e), at }; }
+    }
+    return { ...old, error: glabError(r, ctx.host), at };
+  }
+
+  setView(view) {
+    if (!VIEWS.some(([v]) => v === view)) return;
+    this.view = view;
+    try { localStorage.setItem("prefs", JSON.stringify({ view })); } catch { /* not kept */ }
+  }
+
+  openSettings() { openOverlay({ mod: NAME, kind: "dialog", width: 620, height: 720, props: { dialog: "settings" } }); }
+
+  // ── actions ──────────────────────────────────────────────────────────────────────────
+  canCheckout(m) {
+    const c = this.ctx;
+    return Boolean(c?.root && c.remote && (c.path === m.project));
+  }
+
+  act(m, what, cx) {
+    if (this.busy.has(m.key)) return;
+    const ctx = this.ctx, cfg = this.cfg;
+    if (what === "comment") {
+      openOverlay({ mod: NAME, kind: "dialog", width: 520, height: 320, props: { dialog: "comment", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
+      return;
+    }
+    if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }
+    this.busy.set(m.key, what);
+    cx.spawn(async (cx) => {
+      try {
+        if (what === "open") await openUrl(m.url);
+        else if (what === "checkout") toast(`!${m.iid} checked out`, await checkout(exec, { root: ctx.root, vcs: ctx.vcs }, ctx.remote, m, ctx.on), "success");
+        else if (what === "approve" || what === "unapprove") {
+          await setApproval(cfg, ctx, m, what === "approve");
+          toast(what === "approve" ? `!${m.iid} approved` : `!${m.iid} approval removed`, m.title, "success");
+          this.fetch(cx);
+        } else if (what.startsWith("custom:")) {
+          const a = cfg.actions[Number(what.slice(7))];
+          const said = a ? await runCustom(a, m, { root: ctx.root, host: ctx.host, on: ctx.on }) : null;
+          if (said) toast(a.name, said, "success");
+        }
+      } catch (e) { toast(failTitle(m, what), message(e), "error"); }
+      this.busy.delete(m.key);
+      cx.notify();
+    });
+  }
+
+  // ── keyboard ─────────────────────────────────────────────────────────────────────────
+  // A command on the selected MR (keys.json "gitlab-reviews.act:approve"); refused ones are silent.
+  actSelected(what, cx) {
+    const m = this.shown.find((x) => x.key === this.selected);
+    if (!m) return;
+    if (what === "checkout" && !this.canCheckout(m)) return;
+    if ((what === "approve" && !m.canApprove) || (what === "comment" && !m.canComment) || (what === "unapprove" && !m.approvedByMe)) return;
+    this.act(m, what, cx);
+  }
+
+  move(delta) {
+    const rows = this.shown;
+    if (!rows.length) return;
+    const at = rows.findIndex((m) => m.key === this.selected);
+    const next = at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + delta));
+    this.selected = rows[next].key;
+    this.scroll.scroll_to_item(next);
+  }
+
+  key(e, cx) {
+    if (e.modifiers?.platform || e.modifiers?.control || e.modifiers?.alt) return;
+    const rows = this.shown, at = rows.findIndex((m) => m.key === this.selected), k = e.key;
+    if (k === "down" || k === "up" || k === "j" || k === "k") {
+      if (!rows.length) return;
+      this.move(k === "down" || k === "j" ? 1 : -1);
+    } else if (k === "enter" && at >= 0) this.act(rows[at], "open", cx);
+    else if (k === "escape") this.selected = null;
+    else if (k === "r") this.refresh(cx);
+    else if (k === "c" && at >= 0 && this.canCheckout(rows[at])) this.act(rows[at], "checkout", cx);
+    else return;
+    cx.stop_propagation();
+    cx.notify();
+  }
+
+  // ── drawing ──────────────────────────────────────────────────────────────────────────
+  header(t, n) {
+    return h_flex().h(42).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(image(ICON("gitlab-color")).size(16).flex_none())
+      .child(segmented(t, "glr-view", VIEWS.map(([id, lbl]) => [id, lbl, n ? n[id] : null]), this.view, (id, cx) => { this.setView(id); this.scroll.scroll_to_item(0); cx.notify(); }))
+      .child(div().flex_1())
+      .child(iconButton(t, "glr-refresh", "refresh", "Refresh (r)", (_e, cx) => this.refresh(cx), { spin: this.loading }))
+      .child(iconButton(t, "glr-settings", "settings", "Settings", () => this.openSettings()));
+  }
+
+  where(t, entry) {
+    const c = this.ctx, cfg = this.cfg;
+    const what = cfg?.scope === "all" ? "All projects" : whereText(c);
+    const when = whenText(entry, this.loading), hold = this.holdOf(c);
+    return h_flex().h(28).flex_none().px(12).gap(6).items_center().text_size(11.5).text_color(t.dim).border_b(1).border_color(t.border)
+      .child(div().min_w(0).truncate().child(what))
+      .when(Boolean(c?.host), (el) => el.child(div().flex_none().child("·")).child(div().flex_none().max_w(160).truncate().child(c.host)))
+      .child(div().flex_1())
+      .when(Boolean(entry?.error && entry?.mrs) && !hold, (el) => el.child(div().id("glr-stale").flex_none().text_color(t.ansi1).tooltip(entry.error).child("⚠")))
+      .when(Boolean(hold), (el) => el.child(div().id("glr-held").flex_none().text_color(t.ansi3)
+        .tooltip(entry?.error ?? "GitLab's rate limit is reached").child(`paused until ${clock(hold?.until)}`)))
+      .when(!hold, (el) => el.child(div().flex_none().child(when)));
+  }
+
+  note(t, text, hint) {
+    return v_flex().p(16).gap(6).text_size(12.5).text_color(t.dim)
+      .child(div().child(text))
+      .when(Boolean(hint), (el) => el.child(div().text_size(11.5).child(hint)));
+  }
+
+  pipelineDot(t, m) {
+    const p = pipelineInfo(m.pipeline);
+    if (!p) return div().id(`glr-p-${m.key}`).size(8).flex_none().rounded(4).border_1().border_color(t.border).tooltip("No pipeline");
+    const dot = div().id(`glr-p-${m.key}`).size(8).flex_none().rounded(4).bg(toneColor(t, p[1])).tooltip(p[0]);
+    return p[1] === "busy" ? dot.loop("opacity", { from: 0.35, to: 1, period: 1200 }) : dot;
+  }
+
+  actions(t, m) {
+    const busy = this.busy.get(m.key), cfg = this.cfg, b = (id, lbl, icon, opts = {}) =>
+      button(t, `glr-a-${id}-${m.key}`, lbl, icon, (_e, cx) => this.act(m, id, cx), { ...opts, busy: busy === id });
+    const jj = this.ctx?.vcs === "jj";
+    const verb = jj ? `jj new on bookmark ${m.branch}` : `Switch to ${m.branch}`;
+    const checkoutTip = this.canCheckout(m) ? `${verb} (c)` : "Focus a terminal in this merge request's repository to check it out";
+    return h_flex().flex_wrap().gap(4).pt(6)
+      .child(b("open", "Open", "external", { tip: "Open in the browser (Enter)" }))
+      .child(b("checkout", jj ? "Edit" : "Checkout", "branch", { disabled: !this.canCheckout(m), tip: checkoutTip }))
+      .when(m.canApprove || m.approvedByMe, (el) => el.child(m.approvedByMe
+        ? b("unapprove", "Unapprove", "check", { tip: "Remove your approval" })
+        : b("approve", "Approve", "check", { tip: "Approve this merge request" })))
+      .when(m.canComment, (el) => el.child(b("comment", "Comment", "comment", { tip: "Add a comment" })))
+      .child(b("copy", "", "link", { tip: "Copy the link" }))
+      .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, a.name, a.kind === "agent" ? "sparkles" : "terminal",
+        { tip: actionTip(a) })));
+  }
+
+  // The author: their avatar once downloaded (avatar-cache.js), their initials until then or
+  // when avatars are off or can't be had (a private instance's need a login).
+  avatar(t, m) {
+    const url = this.cfg?.avatars ? absoluteAvatar(m.authorAvatar, this.ctx?.host) : null;
+    const path = url ? this.avatars.path(url) : null;
+    const who = m.authorName && m.authorName !== m.author ? `${m.authorName} (@${m.author})` : `@${m.author}`;
+    const box = div().id(`glr-av-${m.key}`).size(AV).flex_none().rounded_full().tooltip(`Created by ${who}`);
+    if (path) return box.child(image(path).size(AV).rounded_full());
+    return box.flex().items_center().justify_center().bg(t.raised).text_size(8.5).text_color(t.muted).child(initials(m.authorName, m.author));
+  }
+
+  // A group's title in the All view, over its first row: its name, its count and a hairline.
+  heading(t, g) {
+    return h_flex().px(8).pt(g.first ? 2 : 10).pb(2).gap(6).items_center().text_size(11).text_color(t.dim)
+      .child(div().flex_none().child(g.label))
+      .child(div().flex_none().child(String(g.mrs.length)))
+      .child(div().flex_1().h(1).bg(t.border));
+  }
+
+  // One child of the list per merge request (scroll_to_item counts children): a group's
+  // heading goes inside its first row's child.
+  item(t, m, me, group) {
+    const row = this.row(t, m, me);
+    return group ? v_flex().child(this.heading(t, group)).child(row) : row;
+  }
+
+  row(t, m, me) {
+    const sel = this.selected === m.key;
+    const roles = m.roles.filter((r) => r !== "author").map((r) => (r === "reviewer" ? "review" : "assigned"));
+    return h_flex().id(`glr-${m.key}`).flex_none().items_start().px(8).py(6).gap(8).rounded(7).cursor_pointer()
+      .when(sel, (el) => el.bg(t.selected)).when(!sel, (el) => el.hover((s) => s.bg(t.hover)))
+      .on_click((_e, cx) => { this.selected = sel ? null : m.key; this.handle.focus(); cx.notify(); })
+      .child(this.avatar(t, m))
+      .child(this.rowBody(t, m, me, roles, sel));
+  }
+
+  rowBody(t, m, me, roles, sel) {
+    return v_flex().flex_1().min_w(0).gap(3)
+      .child(h_flex().gap(6).items_center()
+        .child(this.pipelineDot(t, m))
+        .child(div().flex_none().text_size(12).text_color(t.muted).child(`!${m.iid}`))
+        .when(m.draft, (el) => el.child(label(t, "Draft")))
+        .child(div().flex_1().min_w(0).truncate().text_color(m.draft ? t.muted : t.foreground).child(displayTitle(m)))
+        .child(div().flex_none().text_size(11).text_color(t.dim).child(ago(m.updatedAt))))
+      .child(h_flex().gap(6).items_center().text_size(11.5).text_color(t.dim)
+        .child(svg(ICON("branch")).size(11).flex_none())
+        .child(div().min_w(0).truncate().child(`${m.branch} → ${m.target}`))
+        .child(div().flex_1())
+        .when(this.cfg?.scope === "all", (el) => el.child(div().flex_none().max_w(120).truncate().child(m.project.split("/").pop())))
+        .when(m.author && m.author !== me, (el) => el.child(div().flex_none().child(`@${m.author}`)))
+        .when(roles.length > 0, (el) => el.child(div().flex_none().text_color(t.muted).child(roles.join("·"))))
+        .when(m.conflicts, (el) => el.child(div().id(`glr-c-${m.key}`).flex_none().text_color(t.ansi1).tooltip("Has conflicts").child("⚠")))
+        .when(m.notes > 0, (el) => el.child(h_flex().flex_none().gap(3).items_center().child(svg(ICON("comment")).size(11)).child(String(m.notes))))
+        .when(m.approvedBy.length > 0, (el) => el.child(h_flex().id(`glr-ok-${m.key}`).flex_none().gap(3).items_center().text_color(t.ansi2)
+          .tooltip(`Approved by ${m.approvedBy.map((u) => `@${u}`).join(", ")}`).child(svg(ICON("check")).size(11)).child(String(m.approvedBy.length)))))
+      .when(m.labels.length > 0, (el) => el.child(h_flex().flex_wrap().gap(4).pt(1)
+        .children(m.labels.slice(0, 8).map((l) => label(t, l.title, { bg: l.color, fg: l.textColor })))))
+      .when(sel, (el) => el.child(this.actions(t, m)));
+  }
+
+  // Why nothing can be listed for this folder, or null.
+  blocked(t) {
+    const c = this.ctx, cfg = this.cfg;
+    if (!cfg || !c) return this.note(t, "Looking for the repository…");
+    if (cfg.scope !== "project") return null;
+    if (!c.root) return this.note(t, "Not in a repository.", "Focus a terminal inside a GitLab project, or choose “All projects” in the settings.");
+    if (!c.path) return this.note(t, `No GitLab remote in this repository (looked for “${cfg.remote}”).`, "Set the remote's name in the settings, or choose “All projects”.");
+    if (this.notGitlab()) return this.note(t, `This repository is not on GitLab (${c.remote.host}).`, "If it is, set this host as the GitLab host in the settings.");
+    return null;
+  }
+
+  body(t, entry) {
+    const cfg = this.cfg, stop = this.blocked(t);
+    if (stop) return stop;
+    if (!entry?.mrs) return entry?.error ? this.note(t, entry.error, errorHint(entry.error)) : this.note(t, "Loading merge requests…");
+    const mine = filterMrs(entry.mrs, cfg);
+    // All: what you created, then what waits on you, titled when both are there.
+    const groups = this.view === "all" ? groupAll(mine) : [{ id: this.view, label: "", mrs: inView(mine, this.view) }];
+    const titled = groups.length > 1;
+    this.shown = groups.flatMap((g) => g.mrs); // the keys' order: as drawn
+    if (!this.shown.length) return this.note(t, EMPTY[this.view]);
+    const items = groups.flatMap((g, gi) => g.mrs.map((m, i) => this.item(t, m, entry.user, titled && i === 0 ? { ...g, first: gi === 0 } : null)));
+    return v_flex().id("glr-list").flex_1().min_h(0).p(4).gap(2).overflow_y_scrollbar().track_scroll(this.scroll).children(items);
+  }
+
+  render() {
+    const t = colors(), entry = this.ctxKey ? this.cache.get(this.ctxKey) : null;
+    this.shown = [];
+    const n = entry?.mrs && this.cfg ? counts(filterMrs(entry.mrs, this.cfg)) : null;
+    return v_flex().id(NAME).size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
+      .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
+      .child(this.header(t, n))
+      .child(this.where(t, entry))
+      .child(this.body(t, entry));
+  }
+}

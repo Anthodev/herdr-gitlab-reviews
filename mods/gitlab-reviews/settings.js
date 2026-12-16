@@ -1,0 +1,149 @@
+// The settings dialog: refresh delay, scope, filters, instance, remote, glab, custom actions.
+// Saved to data/gitlab-reviews.json (store.js); every panel reads it again.
+
+import { div } from "gpui-kit";
+import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
+import { closeOverlay, knownAgents, checking } from "herdr";
+import { loadConfig, saveConfig } from "./store.js";
+import { parseConfig, normalizeConfig, labelList, MIN_REFRESH, MAX_REFRESH } from "./config.js";
+import { PLACEHOLDER_HELP } from "./template.js";
+import { toast, message } from "./actions.js";
+import { button, segmented, toggle, colors } from "./ui.js";
+
+const field = (value, placeholder) => InputState.new({ value: value ?? "", placeholder });
+
+export class SettingsDialog {
+  init(p, cx) {
+    this.p = p;
+    this.ready = false; this.saving = false; this.error = null; this.agents = [];
+    this.fill(parseConfig(null));
+    if (checking()) { this.ready = true; return; }
+    cx.spawn(async (cx) => { this.release(); this.fill(await loadConfig()); this.ready = true; cx.notify(); });
+    cx.spawn(async (cx) => { try { this.agents = (await knownAgents()) ?? []; cx.notify(); } catch { /* none listed */ } });
+  }
+
+  fill(c) {
+    this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
+    this.avatars = c.avatars;
+    this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
+    this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
+    this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
+    this.hostname = field(c.hostname, "From the remote, e.g. gitlab.corp.io");
+    this.remote = field(c.remote, "origin");
+    this.glab = field(c.glab, "glab");
+    this.actions = c.actions.map((a) => this.actionRow(a));
+  }
+
+  actionRow(a) {
+    return {
+      kind: a.kind, where: a.where,
+      name: field(a.name, "Name shown on the button"),
+      agent: field(a.agent, "Agent key (empty: the first installed)"),
+      command: TextareaState.new({ value: a.command, placeholder: "Prompt or shell command", rows: 3 }),
+    };
+  }
+
+  release() {
+    for (const s of [this.refresh, this.labels, this.excludeLabels, this.hostname, this.remote, this.glab]) s?.release();
+    for (const a of this.actions ?? []) { a.name.release(); a.agent.release(); a.command.release(); }
+  }
+
+  collect() {
+    return normalizeConfig({
+      refreshSeconds: Number(this.refresh.value()),
+      scope: this.scope,
+      includeDrafts: this.includeDrafts,
+      includeReviewRequests: this.includeReviewRequests,
+      avatars: this.avatars,
+      labels: labelList(this.labels.value()),
+      excludeLabels: labelList(this.excludeLabels.value()),
+      hostname: this.hostname.value(),
+      remote: this.remote.value(),
+      glab: this.glab.value(),
+      actions: this.actions.map((a) => ({ name: a.name.value(), kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where })),
+    });
+  }
+
+  save(cx) {
+    if (this.saving) return;
+    const n = Number(this.refresh.value());
+    if (!Number.isFinite(n) || n < MIN_REFRESH || n > MAX_REFRESH) { this.error = `The refresh delay is in seconds, from ${MIN_REFRESH} to ${MAX_REFRESH}.`; return; }
+    const incomplete = this.actions.filter((a) => !a.name.value().trim() || !a.command.value().trim()).length;
+    if (incomplete) { this.error = "Each custom action needs a name and a prompt or command (remove the empty ones)."; return; }
+    this.saving = true; this.error = null;
+    cx.spawn(async (cx) => {
+      try { await saveConfig(this.collect()); toast("GitLab reviews", "Settings saved", "success"); closeOverlay(this.p.overlay); }
+      catch (e) { this.error = `Not saved: ${message(e)}`; this.saving = false; cx.notify(); }
+    });
+  }
+
+  // ── drawing ──────────────────────────────────────────────────────────────────────────
+  input(t, state) {
+    return div().h(28).px(8).flex().items_center().rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background)
+      .child(Input.new(state).flex_1().h_full().text_size(12.5));
+  }
+
+  row(t, title, hint, control) {
+    return h_flex().gap(12).items_center().py(4)
+      .child(v_flex().flex_1().min_w(0).gap(1)
+        .child(div().text_size(12.5).child(title))
+        .when(Boolean(hint), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(hint))))
+      .child(div().flex_none().w(230).child(control));
+  }
+
+  section(t, title) { return div().pt(10).pb(2).text_size(11).font_semibold().text_color(t.muted).child(title.toUpperCase()); }
+
+  actionCard(t, a, i) {
+    const agentKeys = this.agents.filter((x) => x.installed).map((x) => x.key);
+    return v_flex().gap(6).p(8).rounded(8).border_1().border_color(t.border).bg(t.surface)
+      .child(h_flex().gap(6).items_center()
+        .child(div().flex_1().child(this.input(t, a.name)))
+        .child(segmented(t, `glr-s-kind-${i}`, [["agent", "Agent"], ["shell", "Shell"]], a.kind, (k, cx) => { a.kind = k; cx.notify(); }))
+        .child(button(t, `glr-s-del-${i}`, "", "trash", (_e, cx) => {
+          a.name.release(); a.agent.release(); a.command.release();
+          this.actions.splice(i, 1); cx.notify();
+        }, { tip: "Remove this action", danger: true })))
+      .when(a.kind === "agent", (el) => el.child(v_flex().gap(4)
+        .child(this.input(t, a.agent))
+        .when(agentKeys.length > 0, (el) => el.child(h_flex().flex_wrap().gap(4).children(agentKeys.map((k) =>
+          button(t, `glr-s-ag-${i}-${k}`, k, null, (_e, cx) => { a.agent.set_value(k); cx.notify(); }, { tip: `Use ${k}` })))))))
+      .when(a.kind === "shell", (el) => el.child(h_flex().gap(8).items_center().text_size(12).text_color(t.dim)
+        .child(div().child("Run"))
+        .child(segmented(t, `glr-s-where-${i}`, [["terminal", "In a new tab"], ["background", "In the background"]], a.where, (w, cx) => { a.where = w; cx.notify(); }))))
+      .child(div().h(70).rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background).p(6)
+        .child(Textarea.new(a.command).size_full().text_size(12.5)));
+  }
+
+  render() {
+    const t = colors();
+    return v_flex().id("glr-settings").size_full().bg(t.popover ?? t.surface).text_color(t.foreground).text_size(13)
+      .child(h_flex().h(44).flex_none().px(16).items_center().border_b(1).border_color(t.border)
+        .child(div().font_semibold().child("GitLab reviews — settings")))
+      .child(v_flex().id("glr-settings-body").flex_1().min_h(0).px(16).pb(12).overflow_y_scrollbar()
+        .child(this.section(t, "Listing"))
+        .child(this.row(t, "Refresh every (seconds)", "Only while the window is shown.", this.input(t, this.refresh)))
+        .child(this.row(t, "Merge requests of", "This project: the focused folder's remote. All: every project of the instance.",
+          segmented(t, "glr-s-scope", [["project", "This project"], ["all", "All projects"]], this.scope, (s, cx) => { this.scope = s; cx.notify(); })))
+        .child(this.row(t, "Show drafts", null, toggle(t, "glr-s-drafts", this.includeDrafts, (cx) => { this.includeDrafts = !this.includeDrafts; cx.notify(); })))
+        .child(this.row(t, "Review requests in Assigned", "Also list merge requests where you are a reviewer.",
+          toggle(t, "glr-s-reviews", this.includeReviewRequests, (cx) => { this.includeReviewRequests = !this.includeReviewRequests; cx.notify(); })))
+        .child(this.row(t, "Authors' avatars", "Downloaded once each from GitLab or Gravatar, without your token. Off: initials, no download.",
+          toggle(t, "glr-s-avatars", this.avatars, (cx) => { this.avatars = !this.avatars; cx.notify(); })))
+        .child(this.row(t, "Only these labels", "Comma-separated; empty: all.", this.input(t, this.labels)))
+        .child(this.row(t, "Hide these labels", "Comma-separated.", this.input(t, this.excludeLabels)))
+        .child(this.section(t, "Instance"))
+        .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
+        .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))
+        .child(this.row(t, "glab command", "Name or full path.", this.input(t, this.glab)))
+        .child(this.section(t, "Custom actions"))
+        .child(div().pb(6).text_size(11.5).text_color(t.dim).child(`Placeholders: ${PLACEHOLDER_HELP}. In a shell command they become quoted variables ("$MR_BRANCH"), so don't quote them again.`))
+        .child(v_flex().gap(8).children(this.actions.map((a, i) => this.actionCard(t, a, i))))
+        .child(h_flex().pt(8).child(button(t, "glr-s-add", "Add an action", "plus", (_e, cx) => {
+          this.actions.push(this.actionRow({ name: "", kind: "agent", agent: "", command: "", where: "terminal" })); cx.notify();
+        }))))
+      .child(h_flex().h(52).flex_none().px(16).gap(8).items_center().border_t(1).border_color(t.border)
+        .child(div().flex_1().min_w(0).text_size(12).text_color(this.error ? t.ansi1 : t.dim).truncate().child(this.error ?? (this.ready ? "" : "Reading the settings…")))
+        .child(button(t, "glr-s-cancel", "Cancel", null, () => closeOverlay(this.p.overlay)))
+        .child(button(t, "glr-s-save", "Save", null, (_e, cx) => { this.save(cx); cx.notify(); }, { primary: true, busy: this.saving, disabled: !this.ready })));
+  }
+}
