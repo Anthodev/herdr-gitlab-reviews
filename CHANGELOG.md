@@ -5,6 +5,8 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 First version of the GitLab Reviews panel for the Herdr app: the merge requests you created or
 are assigned to for the focused repository, on gitlab.com or a self-managed instance, through
 `glab`.
@@ -15,4 +17,6 @@ are assigned to for the focused repository, on gitlab.com or a self-managed inst
 
 ### Build
 
-- Test and release workflows: tests on every push to `develop` and every pull request, and a GitHub Release built from a `vX.Y.Z` tag once `develop`'s CI passed on that commit.
+- ci(release): add test and tag-driven release workflows ([e16d8df8](https://github.com/Anthodev/herdr-gitlab-reviews/commit/e16d8df8a5e7a9bf5b2ff46bcc1c13085c05132f)). Tests on every push to `develop` and every pull request, and a GitHub Release built from a `vX.Y.Z` tag once `develop`'s CI passed on that commit, with the mod as `gitlab-reviews-vX.Y.Z.tar.gz`.
+
+Full changelog: [v0.1.0](https://github.com/Anthodev/herdr-gitlab-reviews/commits/v0.1.0)
