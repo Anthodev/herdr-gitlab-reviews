@@ -124,10 +124,10 @@ Each [release](https://github.com/Anthodev/herdr-gitlab-reviews/releases) carrie
 `gitlab-reviews-vX.Y.Z.tar.gz`, its folder `gitlab-reviews/` and the license, with `SHA256SUMS`:
 
 ```sh
-curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.1.0/gitlab-reviews-v0.1.0.tar.gz
-curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.1.0/SHA256SUMS
+curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.2.0/gitlab-reviews-v0.2.0.tar.gz
+curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.2.0/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar -xzf gitlab-reviews-v0.1.0.tar.gz -C ~/.config/herdr-app/mods/
+tar -xzf gitlab-reviews-v0.2.0.tar.gz -C ~/.config/herdr-app/mods/
 herdr-app check ~/.config/herdr-app/mods/gitlab-reviews
 ```
 

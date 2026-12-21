@@ -4,7 +4,7 @@ All notable changes to this mod. A release's notes are its section below, taken 
 commit by `scripts/release-notes.mjs`: write the section, then tag. Each entry is a commit's title
 with its linked short hash, under Features, Fixes or Maintenance.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-22
 
 ### Features
 
@@ -27,6 +27,9 @@ with its linked short hash, under Features, Fixes or Maintenance.
 - docs(gallery): describe the mod for the gallery blurb ([0f8b1812](https://github.com/Anthodev/herdr-gitlab-reviews/commit/0f8b1812a9f211ee3001752abf3c8666e775c552))
 - chore(graft): keep graft's local graph out of git, searchable by ripgrep ([fdf52abf](https://github.com/Anthodev/herdr-gitlab-reviews/commit/fdf52abf92c683514da6f69a884dc758c04b291f))
 - docs(readme): explain why a restricted instance shows initials, not avatars ([a035284d](https://github.com/Anthodev/herdr-gitlab-reviews/commit/a035284d6c316eee47da9fe584c686458f72323a))
+- docs(changelog): list commit titles under Unreleased ([4c3faf30](https://github.com/Anthodev/herdr-gitlab-reviews/commit/4c3faf30d2ad38bef93065ff8886e07022d4efc2))
+
+Full changelog: [v0.1.0...v0.2.0](https://github.com/Anthodev/herdr-gitlab-reviews/compare/v0.1.0...v0.2.0)
 
 ## [0.1.0] - 2026-12-16
 
