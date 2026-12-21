@@ -19,7 +19,7 @@ const KEEP = 20; // contexts whose last answer stays in memory
 const AV = 18; // px, an author's avatar
 // The panel's blocks in a layout (not the probe's).
 const isPanelBlock = (c) => c?.mod === NAME && c.props?.part !== "probe";
-const EMPTY = { all: "No open merge request created by or assigned to you", created: "You have no open merge request", assigned: "No open merge request is assigned to you or awaits your review" };
+const EMPTY = { all: "No open merge request created by or assigned to you", created: "You have no open merge request", assigned: "No open merge request from someone else is assigned to you or awaits your review" };
 
 function whereText(c) {
   if (c?.path) return c.path;

@@ -7,6 +7,8 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
 
 - A started panel publishes `shared("gitlab-reviews.here")` like the probe, even while hidden: a
   tab bar can color the GitLab icon without a probe block in its layout.
+- The Assigned view leaves out the merge requests you created, self-assigned ones included: they
+  are in Created, as in the All view's groups.
 
 ## [0.1.0] - 2026-12-16
 

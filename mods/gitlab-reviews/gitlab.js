@@ -142,7 +142,7 @@ export function groupAll(mrs) {
 
 export function inView(mrs, view) {
   if (view === "created") return mrs.filter((m) => m.roles.includes("author"));
-  if (view === "assigned") return mrs.filter((m) => m.roles.includes("assignee") || m.roles.includes("reviewer"));
+  if (view === "assigned") return mrs.filter((m) => !m.roles.includes("author"));
   return groupAll(mrs).flatMap((g) => g.mrs);
 }
 

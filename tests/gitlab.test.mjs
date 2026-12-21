@@ -53,8 +53,8 @@ test("fromResponse merges roles and sorts by update", () => {
   assert.deepEqual(mrs[1].roles, ["assignee", "reviewer"]);
   assert.equal(mrs[1].approvedByMe, true);
   assert.equal(mrs[0].pipeline, "success");
-  assert.deepEqual(counts(mrs), { all: 3, created: 2, assigned: 2 });
-  assert.deepEqual(inView(mrs, "assigned").map((m) => m.iid), ["3", "2"]);
+  assert.deepEqual(counts(mrs), { all: 3, created: 2, assigned: 1 });
+  assert.deepEqual(inView(mrs, "assigned").map((m) => m.iid), ["2"], "self-assigned 3 stays in Created only");
   assert.deepEqual(groupAll(mrs).map((g) => [g.id, g.mrs.map((m) => m.iid)]), [["created", ["3", "1"]], ["assigned", ["2"]]]);
   assert.deepEqual(inView(mrs, "all").map((m) => m.iid), ["3", "1", "2"]);
   assert.deepEqual(groupAll(mrs.filter((m) => m.iid !== "2")).map((g) => g.id), ["created"]);

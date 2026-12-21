@@ -50,7 +50,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 
 - **Three views.** All, Created and Assigned, with their counts, in a switch at the top of the
   panel. All shows two groups under a discreet heading: what you created (self-assigned too), then
-  what others created and waits on you. Assigned includes review requests (a setting).
+  what others created and waits on you. Assigned is that second group: review requests included
+  (a setting), your own merge requests left out, even self-assigned (they are in Created).
 - **Pipelines at a glance.** A dot per merge request: passed, failed, running (pulsing), pending,
   manual, canceled or skipped; an empty ring when there is none.
 - **Who and what.** The author's avatar (initials until it is downloaded, or when it can't be), a
