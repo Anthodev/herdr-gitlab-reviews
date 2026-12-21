@@ -9,7 +9,7 @@ export const KEY = {
   rev: `${NAME}.rev`, // changes when the settings were saved
   stale: `${NAME}.stale`, // changes when a dialog changed an MR (comment): panels fetch again
   // { gitlab, host, path, root }: whether the focused folder's repository is on GitLab, published
-  // by the probe (a 0-px copy with props { part: "probe" }) for other mods (a toolbar's icon).
+  // by the probe (a 0-px copy with props { part: "probe" }) and any started panel, for other mods (a toolbar's icon).
   here: `${NAME}.here`,
   hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for (shared, saved)
 };

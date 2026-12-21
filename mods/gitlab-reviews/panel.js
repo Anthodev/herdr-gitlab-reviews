@@ -12,6 +12,7 @@ import { blockShown } from "./visibility.js";
 import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./ratelimit.js";
 import { absoluteAvatar, initials } from "./avatar.js";
 import { AvatarCache } from "./avatar-cache.js";
+import { Probe } from "./probe.js";
 import { button, iconButton, segmented, toneColor, label, colors } from "./ui.js";
 
 const KEEP = 20; // contexts whose last answer stays in memory
@@ -71,6 +72,8 @@ export class Panel {
     this.refreshing = false; // a manual refresh is reading the settings
     this.avatars = new AvatarCache(); // rows ask while drawing; tick() downloads
     if (checking()) { this.cfg = parseConfig(null); return; }
+    // ponytail: resolves the folder a second time while the panel shows; share its ctx if that costs.
+    new Probe().track(cx);
     // A reload (a saved file) starts hidden copies too: they wait until they show.
     cx.spawn(async (cx) => { await this.readConfig(); this.forceNext = true; this.tick(cx); });
     cx.timer.every(1000, (cx) => this.tick(cx));

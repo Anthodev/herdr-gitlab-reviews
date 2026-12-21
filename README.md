@@ -138,14 +138,15 @@ As a child of a side panel's stack, beside Files or Search:
 The mod ships GitLab's tanuki twice: `mods/gitlab-reviews/gitlab.svg`, one color for `svg()` to
 tint like your other buttons, and `gitlab-color.svg`, orange, for `image()`. A tab bar that draws
 panel buttons can show the orange one when the focused repository is on GitLab and the tinted one
-otherwise. It needs the probe, a block that draws nothing and follows the focused folder even
-while the panel is closed (a panel only starts the first time it shows):
+otherwise. The panel publishes that state once it has started, and keeps it up to date while
+hidden; a panel only starts the first time it shows. For the state from the start, add the probe,
+a block that draws nothing and follows the focused folder even before the panel was ever shown:
 
 ```json
 { "id": "gitlab-probe", "type": "block", "content": { "mod": "gitlab-reviews", "props": { "part": "probe" } }, "size": { "px": 0 } }
 ```
 
-The probe publishes `shared("gitlab-reviews.here")`:
+Both publish `shared("gitlab-reviews.here")`:
 
 | Field | |
 |---|---|

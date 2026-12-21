@@ -5,6 +5,9 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
 
 ## [Unreleased]
 
+- A started panel publishes `shared("gitlab-reviews.here")` like the probe, even while hidden: a
+  tab bar can color the GitLab icon without a probe block in its layout.
+
 ## [0.1.0] - 2026-12-16
 
 First version of the GitLab Reviews panel for the Herdr app: the merge requests you created or
