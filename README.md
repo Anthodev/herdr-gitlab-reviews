@@ -210,7 +210,7 @@ The gear at the top of the panel opens the settings. They are saved to
 | `scope` | `"project"` | `"project"`: the focused folder's GitLab project; `"all"`: every project of the instance |
 | `includeDrafts` | `true` | show draft merge requests |
 | `includeReviewRequests` | `true` | list review requests in Assigned |
-| `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded |
+| `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |
 | `hostname` | `""` | the GitLab host; empty: the remote's. Set it when the API host differs from the SSH remote's, or for `"all"` outside a repository (empty there: glab's default host) |
@@ -271,7 +271,9 @@ from GitLab or from Gravatar where GitLab points, into
 settings file holds only the settings above.
 
 A self-managed instance that hides avatars from visitors answers a sign-in page instead of an
-image: the mod checks the bytes, keeps nothing and shows initials.
+image: the mod checks the bytes, keeps nothing and shows initials. GitLab does so when its admin
+restricts the Public visibility level, and then serves avatars only to a signed-in browser
+session, never to a token: no setting of the mod can show them there.
 
 ## Performance and rate limits
 
