@@ -1,30 +1,32 @@
 # Changelog
 
 All notable changes to this mod. A release's notes are its section below, taken from the tagged
-commit by `scripts/release-notes.mjs`: write the section, then tag.
+commit by `scripts/release-notes.mjs`: write the section, then tag. Each entry is a commit's title
+with its linked short hash, under Features, Fixes or Maintenance.
 
 ## [Unreleased]
 
-- A started panel publishes `shared("gitlab-reviews.here")` like the probe, even while hidden: a
-  tab bar can color the GitLab icon without a probe block in its layout.
-- The Assigned view leaves out the merge requests you created, self-assigned ones included: they
-  are in Created, as in the All view's groups.
-- Approved merge requests (GitLab's `approved`, or approved by you) go last in their list, faded
-  on a soft green; selected, they read as usual.
-- A merge request with conflicts is hatched in soft red instead of carrying a ⚠; approved, it is
-  still faded and last, its red hatching over the green.
-- A merge request where it is your turn goes first in its list, oldest first, on soft yellow:
-  yours, when a reviewer requested changes or commented; someone else's, when you did and they
-  asked you to review again. Approved, it is not your turn.
-- A merge request whose pipeline failed goes before all the others in its list, oldest first, on
-  soft red, approved or not.
-- A selected merge request's actions are a row of icons, without border or background, their name
-  in the tooltip: they no longer wrap onto an uneven second line.
-- Icons from [Tabler Icons](https://tabler.io/icons) (MIT), credited in the README.
-- Approving asks for confirmation, as Kumi's sub-agent kill: the first click (or key press) turns
-  the button yellow, with a "?", a second within 4 seconds approves.
-- README: why a self-managed instance with the Public visibility level restricted shows initials
-  only (GitLab serves avatars there to a browser session, never to a token).
+### Features
+
+- feat(gitlab-reviews): publish the GitLab state from a started panel ([bffbe654](https://github.com/Anthodev/herdr-gitlab-reviews/commit/bffbe6548112a504da9d1974027a48de9f6117df))
+- feat(gitlab-reviews): put approved merge requests last, faded on a soft green ([73a0f379](https://github.com/Anthodev/herdr-gitlab-reviews/commit/73a0f3792b323dd4ad912d7bf03e48c97cf4adcd))
+- feat(gitlab-reviews): hatch merge requests with conflicts in soft red ([d1326e30](https://github.com/Anthodev/herdr-gitlab-reviews/commit/d1326e3052b274c6926aeba89f2d84d4f8a1ca13))
+- feat(gitlab-reviews): put merge requests where it is your turn first, on soft yellow ([9e7d42ec](https://github.com/Anthodev/herdr-gitlab-reviews/commit/9e7d42ec6d509c7e1923b625b048ffc2a96762d2))
+- feat(gitlab-reviews): put merge requests with a failed pipeline first, on soft red ([609a5846](https://github.com/Anthodev/herdr-gitlab-reviews/commit/609a5846abb3198cd294b5cb5b608e4005fc4496))
+- feat(gitlab-reviews): actions as a row of Tabler icons, approving asks to confirm ([7c86b03c](https://github.com/Anthodev/herdr-gitlab-reviews/commit/7c86b03cfec27732e06a8eb057f6a62ad51a46eb))
+
+### Fixes
+
+- fix(gitlab-reviews): leave your own merge requests out of the Assigned view ([3472668f](https://github.com/Anthodev/herdr-gitlab-reviews/commit/3472668fe396e84f2f11ddc563b753f95e38707c))
+
+### Maintenance
+
+- docs(gallery): move preview to repository root ([1e49045d](https://github.com/Anthodev/herdr-gitlab-reviews/commit/1e49045df52323726400ca6cc7ddf476533ff5ef))
+- docs(gallery): name the mod Gitlab Reviews in the gallery ([c8044b47](https://github.com/Anthodev/herdr-gitlab-reviews/commit/c8044b478306dab2872eb00b0e5a7177692ce1af))
+- docs(gallery): use GitLab brand casing in the gallery title ([ed70ab0b](https://github.com/Anthodev/herdr-gitlab-reviews/commit/ed70ab0b64f11ff2728aafd3dbfa651cd94a0ca4))
+- docs(gallery): describe the mod for the gallery blurb ([0f8b1812](https://github.com/Anthodev/herdr-gitlab-reviews/commit/0f8b1812a9f211ee3001752abf3c8666e775c552))
+- chore(graft): keep graft's local graph out of git, searchable by ripgrep ([fdf52abf](https://github.com/Anthodev/herdr-gitlab-reviews/commit/fdf52abf92c683514da6f69a884dc758c04b291f))
+- docs(readme): explain why a restricted instance shows initials, not avatars ([a035284d](https://github.com/Anthodev/herdr-gitlab-reviews/commit/a035284d6c316eee47da9fe584c686458f72323a))
 
 ## [0.1.0] - 2026-12-16
 
