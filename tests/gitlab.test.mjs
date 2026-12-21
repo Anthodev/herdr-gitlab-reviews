@@ -97,6 +97,16 @@ test("your turn: feedback on yours, asked again on theirs; first, oldest first, 
   assert.ok(q.indexOf("notes(") > q.indexOf("reviews:"), "notes only on the review requests");
 });
 
+test("a failed pipeline goes first, before your turns, oldest first, approved or not", () => {
+  const failed = { headPipeline: { status: "FAILED" } };
+  const asked = { reviewers: { nodes: [{ username: "bob", mergeRequestInteraction: { reviewState: "REQUESTED_CHANGES" } }] } };
+  const { mrs } = fromResponse({ data: { currentUser: {
+    username: "me",
+    authored: { nodes: [node(1), node(2, failed), node(3, { approved: true, ...failed }), node(4, { approved: true }), node(5, asked)] },
+  } } });
+  assert.deepEqual(groupAll(mrs)[0].mrs.map((m) => m.iid), ["2", "3", "5", "1", "4"]);
+});
+
 test("fromResponse surfaces GraphQL errors and missing user", () => {
   assert.throws(() => fromResponse({ errors: [{ message: "boom" }] }), /boom/);
   assert.throws(() => fromResponse({ data: { currentUser: null } }), /glab auth status/);

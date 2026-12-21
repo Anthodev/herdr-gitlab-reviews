@@ -57,7 +57,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   red, selected or not; approved, it is still faded and last, its red hatching over the green.
   When it is your turn, a merge request goes first in its list, oldest first, on soft yellow: on
   yours, a reviewer requested changes or commented; on someone else's, you did and they asked you
-  to review again. Once approved, it no longer is.
+  to review again. Once approved, it no longer is. A failed pipeline goes before all of them, oldest
+  first, on soft red, approved or not.
 - **Pipelines at a glance.** A dot per merge request: passed, failed, running (pulsing), pending,
   manual, canceled or skipped; an empty ring when there is none.
 - **Who and what.** The author's avatar (initials until it is downloaded, or when it can't be), a

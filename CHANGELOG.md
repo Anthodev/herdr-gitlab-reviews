@@ -16,6 +16,8 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
 - A merge request where it is your turn goes first in its list, oldest first, on soft yellow:
   yours, when a reviewer requested changes or commented; someone else's, when you did and they
   asked you to review again. Approved, it is not your turn.
+- A merge request whose pipeline failed goes before all the others in its list, oldest first, on
+  soft red, approved or not.
 - README: why a self-managed instance with the Public visibility level restricted shows initials
   only (GitLab serves avatars there to a browser session, never to a token).
 

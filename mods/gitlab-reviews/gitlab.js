@@ -150,11 +150,13 @@ export function filterMrs(mrs, cfg) {
 
 // ponytail: oldest first by last update, not by when it became your turn (notes would tell).
 const oldestFirst = (a, b) => String(a.updatedAt ?? "").localeCompare(String(b.updatedAt ?? ""));
-const ordered = (mrs) => [...mrs.filter((m) => m.yourTurn).sort(oldestFirst), ...mrs.filter((m) => !m.yourTurn && !m.approved), ...mrs.filter((m) => m.approved)];
+// 0 failed pipeline (approved or not), 1 your turn, 2 the rest, 3 approved.
+const rank = (m) => [m.pipeline === "failed", m.yourTurn, !m.approved, true].indexOf(true);
+const ordered = (mrs) => [...mrs].sort((a, b) => rank(a) - rank(b) || (rank(a) < 2 ? oldestFirst(a, b) : 0));
 
 // The All view's groups, in order: what you created (assigned to yourself or not), then what
-// others created and waits on you (assigned or review requested), each with your turns first,
-// oldest first, and its approved ones last. Empty groups are left out. The Created and Assigned
+// others created and waits on you (assigned or review requested), each with its failed pipelines
+// then your turns first, oldest first, and its approved ones last. Empty groups are left out. The Created and Assigned
 // views are these groups.
 export function groupAll(mrs) {
   const created = ordered(mrs.filter((m) => m.roles.includes("author")));
