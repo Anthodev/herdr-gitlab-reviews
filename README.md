@@ -67,8 +67,9 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 - **Checkout.** In a jj repository: fetch the bookmark, track it and `jj new` on it. In a git one:
   fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
   comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).
-- **Approve, unapprove, comment.** Shown only when GitLab says you may. A comment is a plain note
-  on the merge request, not on a line.
+- **Approve, unapprove, comment.** Shown only when GitLab says you may. Approving takes a second
+  click (or key press) within 4 seconds. A comment is a plain note on the merge request, not on a
+  line.
 - **Custom actions.** Start an agent with a prompt, or run a shell command, for the selected merge
   request, with its number, branch or URL filled in. A "Review with an agent" action comes set up.
 - **Open in the browser, copy the link.**
@@ -422,3 +423,6 @@ Herdr app.
 ## License
 
 [MIT](LICENSE).
+
+The icons, except GitLab's, come from [Tabler Icons](https://tabler.io/icons) by Paweł Kuna, under
+the [MIT license](mods/gitlab-reviews/tabler-icons.LICENSE).

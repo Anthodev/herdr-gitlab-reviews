@@ -18,6 +18,11 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
   asked you to review again. Approved, it is not your turn.
 - A merge request whose pipeline failed goes before all the others in its list, oldest first, on
   soft red, approved or not.
+- A selected merge request's actions are a row of icons, without border or background, their name
+  in the tooltip: they no longer wrap onto an uneven second line.
+- Icons from [Tabler Icons](https://tabler.io/icons) (MIT), credited in the README.
+- Approving asks for confirmation, as Kumi's sub-agent kill: the first click (or key press) turns
+  the button yellow, with a "?", a second within 4 seconds approves.
 - README: why a self-managed instance with the Public visibility level restricted shows initials
   only (GitLab serves avatars there to a browser session, never to a token).
 

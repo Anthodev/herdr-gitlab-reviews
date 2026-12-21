@@ -13,7 +13,7 @@ import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./
 import { absoluteAvatar, initials } from "./avatar.js";
 import { AvatarCache } from "./avatar-cache.js";
 import { Probe } from "./probe.js";
-import { button, iconButton, segmented, toneColor, label, colors, tint, hatch } from "./ui.js";
+import { iconButton, segmented, toneColor, label, colors, tint, hatch } from "./ui.js";
 
 const KEEP = 20; // contexts whose last answer stays in memory
 const AV = 18; // px, an author's avatar
@@ -65,7 +65,7 @@ export class Panel {
     this.last = new Map(); // space id → last folder (location.js)
     this.locKey = null; this.ctx = null; this.ctxKey = null;
     this.cache = new Map(); // ctxKey → { user, mrs, at, error }
-    this.loading = false; this.selected = null; this.busy = new Map();
+    this.loading = false; this.selected = null; this.busy = new Map(); this.armed = null; this.armTimer = null;
     this.resolveSeq = 0; this.fetchSeq = 0; this.nextAt = 0; this.shown = [];
     this.forceNext = false; // resolve and fetch at the next tick on screen (new settings, start)
     this.held = new Map(); // holdKey → { until, level }: no request before `until`, after a 429
@@ -262,6 +262,8 @@ export class Panel {
       return;
     }
     if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }
+    if (what === "approve" && this.armed !== m.key) { this.arm(m.key, cx); return; } // as Kumi's kill: a second click within 4 s approves
+    this.armed = null; this.armTimer?.cancel?.();
     this.busy.set(m.key, what);
     cx.spawn(async (cx) => {
       try {
@@ -280,6 +282,13 @@ export class Panel {
       this.busy.delete(m.key);
       cx.notify();
     });
+  }
+
+  arm(key, cx) {
+    this.armed = key;
+    this.armTimer?.cancel?.();
+    this.armTimer = cx.timer.after(4000, (cx) => { if (this.armed === key) { this.armed = null; cx.notify(); } });
+    cx.notify();
   }
 
   // A command on the selected MR (keys.json "gitlab-reviews.act:approve"); refused ones are silent.
@@ -352,21 +361,24 @@ export class Panel {
   }
 
   actions(t, m) {
-    const busy = this.busy.get(m.key), cfg = this.cfg, b = (id, lbl, icon, opts = {}) =>
-      button(t, `glr-a-${id}-${m.key}`, lbl, icon, (_e, cx) => this.act(m, id, cx), { ...opts, busy: busy === id });
+    const busy = this.busy.get(m.key), cfg = this.cfg, b = (id, icon, tip, opts = {}) =>
+      iconButton(t, `glr-a-${id}-${m.key}`, busy === id ? "refresh" : icon, tip, (_e, cx) => this.act(m, id, cx),
+        { ...opts, spin: busy === id, disabled: opts.disabled || busy === id });
     const jj = this.ctx?.vcs === "jj";
     const verb = jj ? `jj new on bookmark ${m.branch}` : `Switch to ${m.branch}`;
     const checkoutTip = this.canCheckout(m) ? `${verb} (c)` : "Focus a terminal in this merge request's repository to check it out";
-    return h_flex().flex_wrap().gap(4).pt(6)
-      .child(b("open", "Open", "external", { tip: "Open in the browser (Enter)" }))
-      .child(b("checkout", jj ? "Edit" : "Checkout", "branch", { disabled: !this.canCheckout(m), tip: checkoutTip }))
+    const armed = this.armed === m.key, approve = armed
+      ? b("approve", "check", `Click again to approve !${m.iid}`, { armed: t.ansi3 })
+      : b("approve", "check", "Approve this merge request");
+    return h_flex().flex_wrap().justify_evenly().gap(2).pt(6)
+      .child(b("open", "external", "Open in the browser (Enter)"))
+      .child(b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) }))
       .when(m.canApprove || m.approvedByMe, (el) => el.child(m.approvedByMe
-        ? b("unapprove", "Unapprove", "check", { tip: "Remove your approval" })
-        : b("approve", "Approve", "check", { tip: "Approve this merge request" })))
-      .when(m.canComment, (el) => el.child(b("comment", "Comment", "comment", { tip: "Add a comment" })))
-      .child(b("copy", "", "link", { tip: "Copy the link" }))
-      .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, a.name, a.kind === "agent" ? "sparkles" : "terminal",
-        { tip: actionTip(a) })));
+        ? b("unapprove", "check", "Approved: remove your approval", { active: true })
+        : approve))
+      .when(m.canComment, (el) => el.child(b("comment", "comment", "Add a comment")))
+      .child(b("copy", "link", "Copy the link"))
+      .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, a.kind === "agent" ? "sparkles" : "terminal", `${a.name}: ${actionTip(a)}`)));
   }
 
   avatar(t, m) {
@@ -401,7 +413,7 @@ export class Panel {
       .when(Boolean(lines), (el) => el.relative().overflow_hidden().child(hatch(lines))) // a conflict shows even selected
       .when(failed || m.conflicts || m.yourTurn, (el) => el.tooltip([failed && "Pipeline failed", m.conflicts && "Has conflicts", m.yourTurn && "Your turn"].filter(Boolean).join(" · ")))
       .when(sel, (el) => el.bg(t.selected)).when(!sel, (el) => el.hover((s) => s.bg(t.hover)))
-      .when(faded, (el) => el.opacity(0.6)).when(!sel && Boolean(tone), (el) => el.bg(tone))
+      .when(faded, (el) => el.opacity(0.6)).when(!sel && Boolean(tone), (el) => (tone ? el.bg(tone) : el))
       .on_click((_e, cx) => { this.selected = sel ? null : m.key; this.handle.focus(); cx.notify(); })
       .child(this.avatar(t, m))
       .child(this.rowBody(t, m, me, roles, sel));

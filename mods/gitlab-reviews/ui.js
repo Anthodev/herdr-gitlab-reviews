@@ -11,7 +11,8 @@ const HEX = /^#[0-9a-f]{3,8}$/i;
 export const hex = (c, fallback) => (HEX.test(String(c ?? "")) ? c : fallback);
 // A theme color at alpha `a` (two hex digits), replacing a glass theme's own alpha (#rrggbbaa).
 // ponytail: null for #rgb, so no tint; expand it if a theme ever gives one.
-export const tint = (c, a) => (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(String(c ?? "")) ? `${c.slice(0, 7)}${a}` : null);
+/** @returns {`#${string}` | null} */
+export const tint = (c, a) => (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(String(c ?? "")) ? `#${c.slice(1, 7)}${a}` : null);
 
 const RECT = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
 // Diagonal hatching over the parent's box (a relative() parent, this its first child): .bg() takes a color only.
@@ -37,11 +38,15 @@ export function button(t, id, label, icon, onClick, opts = {}) {
     .when(Boolean(label), (el) => el.child(div().truncate().child(label)));
 }
 
-export function iconButton(t, id, icon, tip, onClick, { active = false, spin = false } = {}) {
-  return div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
-    .text_color(active ? t.accent : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
-    .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); })
-    .child(spin ? svg(ICON(icon)).size(14).spin(900) : svg(ICON(icon)).size(14));
+export function iconButton(t, id, icon, tip, onClick, { active = false, spin = false, disabled = false, armed = null } = {}) {
+  return div().id(id).h(24).min_w(24).flex_none().flex().items_center().justify_center().gap(2).rounded(6)
+    .text_color(armed ?? (active ? t.accent : t.muted)).tooltip(tip)
+    .when(Boolean(armed), (el) => el.px(5).bg(tint(armed, "33")).border_1().border_color(armed).text_size(12).font_semibold())
+    .when(disabled, (el) => el.opacity(0.4))
+    .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)))
+    .on_click((e, cx) => { cx.stop_propagation(); if (!disabled) onClick(e, cx); })
+    .child(spin ? svg(ICON(icon)).size(14).spin(900) : svg(ICON(icon)).size(14))
+    .when(Boolean(armed), (el) => el.child("?"));
 }
 
 // A segmented control: items [[id, label, count?]], the chosen id, pick(id, cx).
