@@ -52,6 +52,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   panel. All shows two groups under a discreet heading: what you created (self-assigned too), then
   what others created and waits on you. Assigned is that second group: review requests included
   (a setting), your own merge requests left out, even self-assigned (they are in Created).
+  Approved merge requests (GitLab's required approvals in, or approved by you) go last in their
+  list, faded on a soft green, until selected.
 - **Pipelines at a glance.** A dot per merge request: passed, failed, running (pulsing), pending,
   manual, canceled or skipped; an empty ring when there is none.
 - **Who and what.** The author's avatar (initials until it is downloaded, or when it can't be), a

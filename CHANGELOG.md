@@ -9,6 +9,8 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
   tab bar can color the GitLab icon without a probe block in its layout.
 - The Assigned view leaves out the merge requests you created, self-assigned ones included: they
   are in Created, as in the All view's groups.
+- Approved merge requests (GitLab's `approved`, or approved by you) go last in their list, faded
+  on a soft green; selected, they read as usual.
 - README: why a self-managed instance with the Public visibility level restricted shows initials
   only (GitLab serves avatars there to a browser session, never to a token).
 

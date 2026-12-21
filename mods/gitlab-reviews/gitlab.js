@@ -28,7 +28,7 @@ const MR_FIELDS = `
   author { username name avatarUrl }
   labels { nodes { title color textColor } }
   headPipeline { status }
-  approvedBy { nodes { username } }
+  approved approvedBy { nodes { username } }
   userPermissions { canApprove createNote }`;
 
 export function buildQuery({ scope, includeReviewRequests }) {
@@ -70,6 +70,7 @@ export function noteArgs(host, mr, body) {
 
 // One GraphQL node → a row. role: "author" | "assignee" | "reviewer".
 export function normalizeMr(n, role, me) {
+  const approvedBy = (n.approvedBy?.nodes ?? []).map((u) => u.username), approvedByMe = Boolean(me) && approvedBy.includes(me);
   return {
     key: `${n.project?.fullPath ?? "?"}!${n.iid}`,
     iid: String(n.iid),
@@ -88,8 +89,9 @@ export function normalizeMr(n, role, me) {
     authorAvatar: n.author?.avatarUrl ?? null, // may be a path: avatar.js absoluteAvatar
     labels: (n.labels?.nodes ?? []).map((l) => ({ title: l.title, color: l.color ?? null, textColor: l.textColor ?? null })),
     pipeline: n.headPipeline?.status ? String(n.headPipeline.status).toLowerCase() : null,
-    approvedBy: (n.approvedBy?.nodes ?? []).map((u) => u.username),
-    approvedByMe: Boolean(me) && (n.approvedBy?.nodes ?? []).some((u) => u.username === me),
+    approvedBy,
+    approvedByMe,
+    approved: Boolean(n.approved) || approvedByMe, // GitLab's required approvals are in, or it no longer waits on you
     canApprove: Boolean(n.userPermissions?.canApprove),
     canComment: Boolean(n.userPermissions?.createNote),
     roles: [role],
@@ -132,18 +134,20 @@ export function filterMrs(mrs, cfg) {
   });
 }
 
+const approvedLast = (mrs) => [...mrs.filter((m) => !m.approved), ...mrs.filter((m) => m.approved)];
+
 // The All view's groups, in order: what you created (assigned to yourself or not), then what
-// others created and waits on you (assigned or review requested). Empty groups are left out.
+// others created and waits on you (assigned or review requested), each with its approved ones
+// last. Empty groups are left out. The Created and Assigned views are these groups.
 export function groupAll(mrs) {
-  const created = mrs.filter((m) => m.roles.includes("author"));
-  const assigned = mrs.filter((m) => !m.roles.includes("author"));
+  const created = approvedLast(mrs.filter((m) => m.roles.includes("author")));
+  const assigned = approvedLast(mrs.filter((m) => !m.roles.includes("author")));
   return [{ id: "created", label: "Created", mrs: created }, { id: "assigned", label: "Assigned", mrs: assigned }].filter((g) => g.mrs.length);
 }
 
 export function inView(mrs, view) {
-  if (view === "created") return mrs.filter((m) => m.roles.includes("author"));
-  if (view === "assigned") return mrs.filter((m) => !m.roles.includes("author"));
-  return groupAll(mrs).flatMap((g) => g.mrs);
+  const groups = groupAll(mrs);
+  return view === "all" ? groups.flatMap((g) => g.mrs) : groups.find((g) => g.id === view)?.mrs ?? [];
 }
 
 export const counts = (mrs) => Object.fromEntries(VIEWS.map(([v]) => [v, inView(mrs, v).length]));

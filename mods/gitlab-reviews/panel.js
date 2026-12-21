@@ -13,7 +13,7 @@ import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./
 import { absoluteAvatar, initials } from "./avatar.js";
 import { AvatarCache } from "./avatar-cache.js";
 import { Probe } from "./probe.js";
-import { button, iconButton, segmented, toneColor, label, colors } from "./ui.js";
+import { button, iconButton, segmented, toneColor, label, colors, tint } from "./ui.js";
 
 const KEEP = 20; // contexts whose last answer stays in memory
 const AV = 18; // px, an author's avatar
@@ -395,8 +395,10 @@ export class Panel {
   row(t, m, me) {
     const sel = this.selected === m.key;
     const roles = m.roles.filter((r) => r !== "author").map((r) => (r === "reviewer" ? "review" : "assigned"));
+    const green = m.approved && !sel ? tint(t.ansi2, "26") : null; // selected, it reads as usual: its actions stay clear
     return h_flex().id(`glr-${m.key}`).flex_none().items_start().px(8).py(6).gap(8).rounded(7).cursor_pointer()
       .when(sel, (el) => el.bg(t.selected)).when(!sel, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(m.approved && !sel, (el) => el.opacity(0.6)).when(Boolean(green), (el) => el.bg(green))
       .on_click((_e, cx) => { this.selected = sel ? null : m.key; this.handle.focus(); cx.notify(); })
       .child(this.avatar(t, m))
       .child(this.rowBody(t, m, me, roles, sel));

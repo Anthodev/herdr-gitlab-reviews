@@ -35,7 +35,7 @@ const node = (iid, extra = {}) => ({
   iid: String(iid), title: `MR ${iid}`, webUrl: `https://h/g/p/-/merge_requests/${iid}`, draft: false,
   sourceBranch: `b${iid}`, targetBranch: "main", updatedAt: `2026-12-1${iid}T00:00:00Z`,
   project: { fullPath: "g/p" }, sourceProject: { fullPath: "g/p" }, author: { username: "me", name: "Me", avatarUrl: "/uploads/-/system/user/avatar/1/avatar.png" },
-  labels: { nodes: [] }, headPipeline: { status: "SUCCESS" }, approvedBy: { nodes: [] },
+  labels: { nodes: [] }, headPipeline: { status: "SUCCESS" }, approved: false, approvedBy: { nodes: [] },
   userPermissions: { canApprove: true, createNote: true }, ...extra,
 });
 
@@ -61,6 +61,21 @@ test("fromResponse merges roles and sorts by update", () => {
   assert.equal(mrs[0].authorAvatar, "/uploads/-/system/user/avatar/1/avatar.png");
   assert.equal(mrs[1].authorAvatar, null);
   assert.match(buildQuery({ scope: "all" }), /author \{ username name avatarUrl \}/);
+});
+
+test("approved merge requests go last in their group", () => {
+  const bob = { author: { username: "bob", name: "Bob" } };
+  const { mrs } = fromResponse({ data: { currentUser: {
+    username: "me",
+    authored: { nodes: [node(1), node(2, { approved: true }), node(3)] },
+    reviews: { nodes: [node(4, { ...bob, approvedBy: { nodes: [{ username: "me" }] } }), node(5, bob)] },
+  } } });
+  assert.equal(mrs.find((m) => m.iid === "4").approved, true, "approved by me counts, GitLab's rules aside");
+  assert.deepEqual(groupAll(mrs).map((g) => g.mrs.map((m) => m.iid)), [["3", "1", "2"], ["5", "4"]]);
+  assert.deepEqual(inView(mrs, "created").map((m) => m.iid), ["3", "1", "2"]);
+  assert.deepEqual(inView(mrs, "assigned").map((m) => m.iid), ["5", "4"]);
+  assert.deepEqual(inView(mrs.filter((m) => m.roles.includes("author")), "assigned"), []);
+  assert.match(buildQuery({ scope: "all" }), /approved approvedBy/);
 });
 
 test("fromResponse surfaces GraphQL errors and missing user", () => {

@@ -9,6 +9,9 @@ export const colors = () => theme();
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
 export const hex = (c, fallback) => (HEX.test(String(c ?? "")) ? c : fallback);
+// A theme color at alpha `a` (two hex digits), replacing a glass theme's own alpha (#rrggbbaa).
+// ponytail: null for #rgb, so no tint; expand it if a theme ever gives one.
+export const tint = (c, a) => (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(String(c ?? "")) ? `${c.slice(0, 7)}${a}` : null);
 
 export function toneColor(t, tone) {
   return { ok: t.ansi2, bad: t.ansi1, busy: t.ansi4, wait: t.ansi3, manual: t.ansi5, off: t.dim }[tone] ?? t.dim;
