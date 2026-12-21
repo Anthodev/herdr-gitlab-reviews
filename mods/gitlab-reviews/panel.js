@@ -13,7 +13,7 @@ import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./
 import { absoluteAvatar, initials } from "./avatar.js";
 import { AvatarCache } from "./avatar-cache.js";
 import { Probe } from "./probe.js";
-import { button, iconButton, segmented, toneColor, label, colors, tint } from "./ui.js";
+import { button, iconButton, segmented, toneColor, label, colors, tint, hatch } from "./ui.js";
 
 const KEEP = 20; // contexts whose last answer stays in memory
 const AV = 18; // px, an author's avatar
@@ -395,10 +395,13 @@ export class Panel {
   row(t, m, me) {
     const sel = this.selected === m.key;
     const roles = m.roles.filter((r) => r !== "author").map((r) => (r === "reviewer" ? "review" : "assigned"));
-    const green = m.approved && !sel ? tint(t.ansi2, "26") : null; // selected, it reads as usual: its actions stay clear
+    const faded = m.approved && !sel; // selected, it reads as usual: its actions stay clear
+    const tone = faded ? tint(t.ansi2, "26") : m.conflicts && tint(t.ansi1, "03"), lines = m.conflicts && tint(t.ansi1, faded ? "26" : "17"); // 26: about 17 once faded
     return h_flex().id(`glr-${m.key}`).flex_none().items_start().px(8).py(6).gap(8).rounded(7).cursor_pointer()
+      .when(Boolean(lines), (el) => el.relative().overflow_hidden().child(hatch(lines))) // a conflict shows even selected
+      .when(m.conflicts, (el) => el.tooltip("Has conflicts"))
       .when(sel, (el) => el.bg(t.selected)).when(!sel, (el) => el.hover((s) => s.bg(t.hover)))
-      .when(m.approved && !sel, (el) => el.opacity(0.6)).when(Boolean(green), (el) => el.bg(green))
+      .when(faded, (el) => el.opacity(0.6)).when(!sel && Boolean(tone), (el) => el.bg(tone))
       .on_click((_e, cx) => { this.selected = sel ? null : m.key; this.handle.focus(); cx.notify(); })
       .child(this.avatar(t, m))
       .child(this.rowBody(t, m, me, roles, sel));
@@ -419,7 +422,6 @@ export class Panel {
         .when(this.cfg?.scope === "all", (el) => el.child(div().flex_none().max_w(120).truncate().child(m.project.split("/").pop())))
         .when(m.author && m.author !== me, (el) => el.child(div().flex_none().child(`@${m.author}`)))
         .when(roles.length > 0, (el) => el.child(div().flex_none().text_color(t.muted).child(roles.join("·"))))
-        .when(m.conflicts, (el) => el.child(div().id(`glr-c-${m.key}`).flex_none().text_color(t.ansi1).tooltip("Has conflicts").child("⚠")))
         .when(m.notes > 0, (el) => el.child(h_flex().flex_none().gap(3).items_center().child(svg(ICON("comment")).size(11)).child(String(m.notes))))
         .when(m.approvedBy.length > 0, (el) => el.child(h_flex().id(`glr-ok-${m.key}`).flex_none().gap(3).items_center().text_color(t.ansi2)
           .tooltip(`Approved by ${m.approvedBy.map((u) => `@${u}`).join(", ")}`).child(svg(ICON("check")).size(11)).child(String(m.approvedBy.length)))))

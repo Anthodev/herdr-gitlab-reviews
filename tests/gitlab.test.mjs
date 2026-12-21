@@ -63,16 +63,16 @@ test("fromResponse merges roles and sorts by update", () => {
   assert.match(buildQuery({ scope: "all" }), /author \{ username name avatarUrl \}/);
 });
 
-test("approved merge requests go last in their group", () => {
+test("approved merge requests go last in their group, in conflict or not", () => {
   const bob = { author: { username: "bob", name: "Bob" } };
   const { mrs } = fromResponse({ data: { currentUser: {
     username: "me",
-    authored: { nodes: [node(1), node(2, { approved: true }), node(3)] },
+    authored: { nodes: [node(1), node(2, { approved: true }), node(3), node(0, { approved: true, conflicts: true })] },
     reviews: { nodes: [node(4, { ...bob, approvedBy: { nodes: [{ username: "me" }] } }), node(5, bob)] },
   } } });
   assert.equal(mrs.find((m) => m.iid === "4").approved, true, "approved by me counts, GitLab's rules aside");
-  assert.deepEqual(groupAll(mrs).map((g) => g.mrs.map((m) => m.iid)), [["3", "1", "2"], ["5", "4"]]);
-  assert.deepEqual(inView(mrs, "created").map((m) => m.iid), ["3", "1", "2"]);
+  assert.deepEqual(groupAll(mrs).map((g) => g.mrs.map((m) => m.iid)), [["3", "1", "2", "0"], ["5", "4"]], "0: approved, last despite its conflict");
+  assert.deepEqual(inView(mrs, "created").map((m) => m.iid), ["3", "1", "2", "0"]);
   assert.deepEqual(inView(mrs, "assigned").map((m) => m.iid), ["5", "4"]);
   assert.deepEqual(inView(mrs.filter((m) => m.roles.includes("author")), "assigned"), []);
   assert.match(buildQuery({ scope: "all" }), /approved approvedBy/);

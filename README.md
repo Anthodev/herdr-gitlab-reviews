@@ -53,12 +53,13 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   what others created and waits on you. Assigned is that second group: review requests included
   (a setting), your own merge requests left out, even self-assigned (they are in Created).
   Approved merge requests (GitLab's required approvals in, or approved by you) go last in their
-  list, faded on a soft green, until selected.
+  list, faded on a soft green, until selected. A merge request with conflicts is hatched in soft
+  red, selected or not; approved, it is still faded and last, its red hatching over the green.
 - **Pipelines at a glance.** A dot per merge request: passed, failed, running (pulsing), pending,
   manual, canceled or skipped; an empty ring when there is none.
 - **Who and what.** The author's avatar (initials until it is downloaded, or when it can't be), a
   Draft badge, branch → target, your role (assigned, review), labels in their GitLab colors,
-  comments, conflicts, and who approved.
+  comments, and who approved.
 - **Checkout.** In a jj repository: fetch the bookmark, track it and `jj new` on it. In a git one:
   fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
   comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).

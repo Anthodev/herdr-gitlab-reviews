@@ -1,4 +1,4 @@
-import { div, svg } from "gpui-kit";
+import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { ICON } from "./store.js";
@@ -12,6 +12,11 @@ export const hex = (c, fallback) => (HEX.test(String(c ?? "")) ? c : fallback);
 // A theme color at alpha `a` (two hex digits), replacing a glass theme's own alpha (#rrggbbaa).
 // ponytail: null for #rgb, so no tint; expand it if a theme ever gives one.
 export const tint = (c, a) => (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(String(c ?? "")) ? `${c.slice(0, 7)}${a}` : null);
+
+const RECT = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+// Diagonal hatching over the parent's box (a relative() parent, this its first child): .bg() takes a color only.
+export const hatch = (color, width = 3, interval = 10) => div().absolute().top(0).left(0).size_full()
+  .child(globalThis.window.paint_path(RECT, Background.pattern_slash(color, width, interval)).absolute().top(0).left(0).size_full());
 
 export function toneColor(t, tone) {
   return { ok: t.ansi2, bad: t.ansi1, busy: t.ansi4, wait: t.ansi3, manual: t.ansi5, off: t.dim }[tone] ?? t.dim;
