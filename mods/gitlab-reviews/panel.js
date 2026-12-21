@@ -396,10 +396,10 @@ export class Panel {
     const sel = this.selected === m.key;
     const roles = m.roles.filter((r) => r !== "author").map((r) => (r === "reviewer" ? "review" : "assigned"));
     const faded = m.approved && !sel; // selected, it reads as usual: its actions stay clear
-    const tone = faded ? tint(t.ansi2, "26") : m.conflicts && tint(t.ansi1, "03"), lines = m.conflicts && tint(t.ansi1, faded ? "26" : "17"); // 26: about 17 once faded
+    const tone = (m.yourTurn && tint(t.ansi3, "17")) || (faded && tint(t.ansi2, "26")) || (m.conflicts && tint(t.ansi1, "03")), lines = m.conflicts && tint(t.ansi1, faded ? "26" : "17"); // 26: about 17 once faded
     return h_flex().id(`glr-${m.key}`).flex_none().items_start().px(8).py(6).gap(8).rounded(7).cursor_pointer()
       .when(Boolean(lines), (el) => el.relative().overflow_hidden().child(hatch(lines))) // a conflict shows even selected
-      .when(m.conflicts, (el) => el.tooltip("Has conflicts"))
+      .when(m.conflicts || m.yourTurn, (el) => el.tooltip([m.conflicts && "Has conflicts", m.yourTurn && "Your turn"].filter(Boolean).join(" · ")))
       .when(sel, (el) => el.bg(t.selected)).when(!sel, (el) => el.hover((s) => s.bg(t.hover)))
       .when(faded, (el) => el.opacity(0.6)).when(!sel && Boolean(tone), (el) => el.bg(tone))
       .on_click((_e, cx) => { this.selected = sel ? null : m.key; this.handle.focus(); cx.notify(); })

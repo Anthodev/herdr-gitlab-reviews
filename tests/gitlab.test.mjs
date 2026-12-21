@@ -78,6 +78,25 @@ test("approved merge requests go last in their group, in conflict or not", () =>
   assert.match(buildQuery({ scope: "all" }), /approved approvedBy/);
 });
 
+test("your turn: feedback on yours, asked again on theirs; first, oldest first, unless approved", () => {
+  const rev = (username, reviewState) => ({ reviewers: { nodes: [{ username, mergeRequestInteraction: { reviewState } }] } });
+  const asked = { notes: { nodes: [{ author: { username: "me" }, systemNoteMetadata: { action: "requested_changes" } }] } };
+  const commented = { notes: { nodes: [{ reviewId: "gid://gitlab/Review/1", author: { username: "me" }, systemNoteMetadata: null }] } };
+  const bob = { author: { username: "bob", name: "Bob" } };
+  const { mrs } = fromResponse({ data: { currentUser: {
+    username: "me",
+    authored: { nodes: [node(1, rev("bob", "REQUESTED_CHANGES")), node(2, rev("bob", "UNREVIEWED")), node(6, rev("bob", "REVIEWED")), node(7, { approved: true, ...rev("bob", "REVIEWED") })] },
+    assigned: { nodes: [node(3, { ...bob, ...rev("me", "UNREVIEWED") })] },
+    reviews: { nodes: [node(3, { ...bob, ...rev("me", "UNREVIEWED"), ...asked }), node(4, { ...bob, ...rev("me", "REQUESTED_CHANGES"), ...asked }), node(5, { ...bob, ...rev("me", "UNREVIEWED") }),
+      node(8, { ...bob, ...rev("me", "UNREVIEWED"), ...commented }), node(9, { ...bob, ...rev("me", "UNREVIEWED"), ...asked, approvedBy: { nodes: [{ username: "me" }] } })] },
+  } } });
+  assert.deepEqual(mrs.filter((m) => m.yourTurn).map((m) => m.iid).sort(), ["1", "3", "6", "8"], "4 still waits on bob, 5 never reviewed, 7 and 9 approved; 3 came first without notes");
+  assert.deepEqual(groupAll(mrs).map((g) => g.mrs.map((m) => m.iid)), [["1", "6", "2", "7"], ["3", "8", "5", "4", "9"]]);
+  const q = buildQuery({ scope: "all", includeReviewRequests: true });
+  assert.equal(q.match(/notes\(/g).length, 1);
+  assert.ok(q.indexOf("notes(") > q.indexOf("reviews:"), "notes only on the review requests");
+});
+
 test("fromResponse surfaces GraphQL errors and missing user", () => {
   assert.throws(() => fromResponse({ errors: [{ message: "boom" }] }), /boom/);
   assert.throws(() => fromResponse({ data: { currentUser: null } }), /glab auth status/);

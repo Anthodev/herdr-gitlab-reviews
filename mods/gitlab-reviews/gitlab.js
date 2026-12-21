@@ -29,17 +29,22 @@ const MR_FIELDS = `
   labels { nodes { title color textColor } }
   headPipeline { status }
   approved approvedBy { nodes { username } }
+  reviewers { nodes { username mergeRequestInteraction { reviewState } } }
   userPermissions { canApprove createNote }`;
+
+// ponytail: the last 50 notes, a review of yours older than that is missed.
+const MY_REVIEW_NOTES = `
+  notes(last: 50) { nodes { reviewId author { username } systemNoteMetadata { action } } }`;
 
 export function buildQuery({ scope, includeReviewRequests }) {
   const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
-  const list = (alias, field) => `${alias}: ${field}(${args}) { nodes { ${MR_FIELDS} } }`;
+  const list = (alias, field, more = "") => `${alias}: ${field}(${args}) { nodes { ${MR_FIELDS}${more} } }`;
   return `query${scope === "project" ? "($projectPath: String!)" : ""} {
   currentUser {
     username
     ${list("authored", "authoredMergeRequests")}
     ${list("assigned", "assignedMergeRequests")}
-    ${includeReviewRequests ? list("reviews", "reviewRequestedMergeRequests") : ""}
+    ${includeReviewRequests ? list("reviews", "reviewRequestedMergeRequests", MY_REVIEW_NOTES) : ""}
   }
 }`;
 }
@@ -68,6 +73,14 @@ export function noteArgs(host, mr, body) {
   return a;
 }
 
+// Yours: a reviewer requested changes or commented. Theirs: you did, and they ask you to review again.
+function yourTurn(n, me) {
+  const reviewers = n.reviewers?.nodes ?? [], state = (r) => r.mergeRequestInteraction?.reviewState;
+  if (n.author?.username === me) return reviewers.some((r) => ["REQUESTED_CHANGES", "REVIEWED"].includes(state(r)));
+  const askedAgain = reviewers.some((r) => r.username === me && state(r) === "UNREVIEWED"); // a new review request resets yours
+  return askedAgain && (n.notes?.nodes ?? []).some((x) => x.author?.username === me && (x.reviewId || x.systemNoteMetadata?.action === "requested_changes"));
+}
+
 // One GraphQL node → a row. role: "author" | "assignee" | "reviewer".
 export function normalizeMr(n, role, me) {
   const approvedBy = (n.approvedBy?.nodes ?? []).map((u) => u.username), approvedByMe = Boolean(me) && approvedBy.includes(me);
@@ -92,6 +105,7 @@ export function normalizeMr(n, role, me) {
     approvedBy,
     approvedByMe,
     approved: Boolean(n.approved) || approvedByMe, // GitLab's required approvals are in, or it no longer waits on you
+    yourTurn: !(n.approved || approvedByMe) && yourTurn(n, me),
     canApprove: Boolean(n.userPermissions?.canApprove),
     canComment: Boolean(n.userPermissions?.createNote),
     roles: [role],
@@ -107,7 +121,7 @@ export function fromResponse(json) {
   const add = (list, role) => {
     for (const n of list?.nodes ?? []) {
       const r = normalizeMr(n, role, me), had = byKey.get(r.key);
-      if (had) { if (!had.roles.includes(role)) had.roles.push(role); } else byKey.set(r.key, r);
+      if (had) { if (!had.roles.includes(role)) had.roles.push(role); had.yourTurn ||= r.yourTurn; } else byKey.set(r.key, r); // notes come with reviews only
     }
   };
   add(u.authored, "author");
@@ -134,14 +148,17 @@ export function filterMrs(mrs, cfg) {
   });
 }
 
-const approvedLast = (mrs) => [...mrs.filter((m) => !m.approved), ...mrs.filter((m) => m.approved)];
+// ponytail: oldest first by last update, not by when it became your turn (notes would tell).
+const oldestFirst = (a, b) => String(a.updatedAt ?? "").localeCompare(String(b.updatedAt ?? ""));
+const ordered = (mrs) => [...mrs.filter((m) => m.yourTurn).sort(oldestFirst), ...mrs.filter((m) => !m.yourTurn && !m.approved), ...mrs.filter((m) => m.approved)];
 
 // The All view's groups, in order: what you created (assigned to yourself or not), then what
-// others created and waits on you (assigned or review requested), each with its approved ones
-// last. Empty groups are left out. The Created and Assigned views are these groups.
+// others created and waits on you (assigned or review requested), each with your turns first,
+// oldest first, and its approved ones last. Empty groups are left out. The Created and Assigned
+// views are these groups.
 export function groupAll(mrs) {
-  const created = approvedLast(mrs.filter((m) => m.roles.includes("author")));
-  const assigned = approvedLast(mrs.filter((m) => !m.roles.includes("author")));
+  const created = ordered(mrs.filter((m) => m.roles.includes("author")));
+  const assigned = ordered(mrs.filter((m) => !m.roles.includes("author")));
   return [{ id: "created", label: "Created", mrs: created }, { id: "assigned", label: "Assigned", mrs: assigned }].filter((g) => g.mrs.length);
 }
 

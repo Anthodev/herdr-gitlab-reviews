@@ -55,6 +55,9 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   Approved merge requests (GitLab's required approvals in, or approved by you) go last in their
   list, faded on a soft green, until selected. A merge request with conflicts is hatched in soft
   red, selected or not; approved, it is still faded and last, its red hatching over the green.
+  When it is your turn, a merge request goes first in its list, oldest first, on soft yellow: on
+  yours, a reviewer requested changes or commented; on someone else's, you did and they asked you
+  to review again. Once approved, it no longer is.
 - **Pipelines at a glance.** A dot per merge request: passed, failed, running (pulsing), pending,
   manual, canceled or skipped; an empty ring when there is none.
 - **Who and what.** The author's avatar (initials until it is downloaded, or when it can't be), a

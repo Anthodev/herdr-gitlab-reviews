@@ -13,6 +13,9 @@ commit by `scripts/release-notes.mjs`: write the section, then tag.
   on a soft green; selected, they read as usual.
 - A merge request with conflicts is hatched in soft red instead of carrying a ⚠; approved, it is
   still faded and last, its red hatching over the green.
+- A merge request where it is your turn goes first in its list, oldest first, on soft yellow:
+  yours, when a reviewer requested changes or commented; someone else's, when you did and they
+  asked you to review again. Approved, it is not your turn.
 - README: why a self-managed instance with the Public visibility level restricted shows initials
   only (GitLab serves avatars there to a browser session, never to a token).
 
