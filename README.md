@@ -225,7 +225,8 @@ The gear at the top of the panel opens the settings. They are saved to
 | `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
 | `statusMark` | `"bar"` | how a merge request shows its status color: `"bar"` on its left, `"fill"` its background, or `"both"` |
 | `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
-| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"description"`, `"comment"`, `"copy"`; their keys and commands still work |
+| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"description"`, `"comment"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
+| `buttonOrder` | as listed above, then the custom actions | order of these buttons; the ones left out come last |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |
 | `hostname` | `""` | the GitLab host; empty: the remote's. Set it when the API host differs from the SSH remote's, or for `"all"` outside a repository (empty there: glab's default host) |
@@ -262,6 +263,7 @@ The gear at the top of the panel opens the settings. They are saved to
 
 | Field | |
 |---|---|
+| `id` | names the action in `buttonOrder` and `hiddenButtons`; given by the settings, unique |
 | `name` | the button's label |
 | `icon` | the button's icon, a name from [Tabler Icons](https://tabler.io/icons) (outline, no brand logos), e.g. `"rocket"`; the settings have a searchable picker. Empty: sparkles for an agent, a terminal for a shell command |
 | `kind` | `"agent"`: a new tab with an agent and the prompt as its first message; `"shell"`: a command run by `sh -c` |

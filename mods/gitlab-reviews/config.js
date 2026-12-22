@@ -19,6 +19,21 @@ export const BUTTONS = [
   ["copy", "Copy the link"],
 ];
 
+// A custom action's button in `buttonOrder` and `hiddenButtons`.
+export const actionKey = (a) => `action:${a.id}`;
+
+export function freeId(taken) {
+  let n = 1;
+  while (taken.has(String(n))) n++;
+  return String(n);
+}
+
+export function moved(list, from, to) {
+  const out = [...list];
+  if (to >= 0 && to < out.length) out.splice(to, 0, ...out.splice(from, 1));
+  return out;
+}
+
 export const DEFAULT_ACTIONS = [
   {
     name: "Review with an agent",
@@ -41,6 +56,7 @@ export const DEFAULTS = {
   statusMark: "bar",
   checkUpdates: true,
   hiddenButtons: [],
+  buttonOrder: [],
   labels: [],
   excludeLabels: [],
   hostname: "",
@@ -64,6 +80,7 @@ export function normalizeAction(a) {
   const name = str(a.name), command = typeof a.command === "string" ? a.command.trim() : "";
   if (!name || !command) return null;
   return {
+    id: str(a.id),
     name,
     icon: iconName(a.icon),
     kind: ACTION_KINDS.includes(a.kind) ? a.kind : "shell",
@@ -75,8 +92,21 @@ export function normalizeAction(a) {
   };
 }
 
+function withIds(actions) {
+  const taken = new Set(actions.map((a) => a.id)), seen = new Set();
+  return actions.map((a) => {
+    const id = a.id && !seen.has(a.id) ? a.id : freeId(taken);
+    seen.add(id); taken.add(id);
+    return { ...a, id };
+  });
+}
+
 export function normalizeConfig(raw) {
   const c = raw && typeof raw === "object" ? raw : {};
+  const actions = withIds((Array.isArray(c.actions) ? c.actions : DEFAULT_ACTIONS).map(normalizeAction).filter(Boolean));
+  const custom = actions.map(actionKey), keys = [...BUTTONS.map(([id]) => id), ...custom];
+  // "custom" stood for all the custom actions before each had its own place.
+  const order = (Array.isArray(c.buttonOrder) ? c.buttonOrder : []).flatMap((k) => (k === "custom" ? custom : [k]));
   const n = Math.round(Number(c.refreshSeconds));
   return {
     refreshSeconds: Number.isFinite(n) ? Math.min(MAX_REFRESH, Math.max(MIN_REFRESH, n)) : DEFAULTS.refreshSeconds,
@@ -86,13 +116,14 @@ export function normalizeConfig(raw) {
     avatars: bool(c.avatars, DEFAULTS.avatars),
     statusMark: MARKS.includes(c.statusMark) ? c.statusMark : DEFAULTS.statusMark,
     checkUpdates: bool(c.checkUpdates, DEFAULTS.checkUpdates),
-    hiddenButtons: BUTTONS.map(([id]) => id).filter((id) => Array.isArray(c.hiddenButtons) && c.hiddenButtons.includes(id)),
+    hiddenButtons: keys.filter((k) => Array.isArray(c.hiddenButtons) && c.hiddenButtons.includes(k)),
+    buttonOrder: [...new Set([...order.filter((k) => keys.includes(k)), ...keys])],
     labels: labelList(c.labels),
     excludeLabels: labelList(c.excludeLabels),
     hostname: str(c.hostname).replace(/^https?:\/\//i, "").replace(/\/+$/, ""),
     remote: str(c.remote) || DEFAULTS.remote,
     glab: str(c.glab) || DEFAULTS.glab,
-    actions: Array.isArray(c.actions) ? c.actions.map(normalizeAction).filter(Boolean) : DEFAULT_ACTIONS.map((a) => ({ ...a })),
+    actions,
   };
 }
 

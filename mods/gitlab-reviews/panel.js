@@ -2,7 +2,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, knownHosts } from "./store.js";
-import { parseConfig } from "./config.js";
+import { parseConfig, actionKey } from "./config.js";
 import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
 import { checkout } from "./repo.js";
@@ -447,17 +447,19 @@ export class Panel {
     const ready = canMergeNow(m), merge = ready && this.armed === `merge:${m.key}`
       ? b("merge", "merge", `Click again to merge !${m.iid} into ${m.target}`, { armed: t.ansi3 })
       : b("merge", "merge", ready ? `Merge into ${m.target}` : "GitLab can't merge it yet", { disabled: !ready });
+    const approval = m.approvedByMe ? b("unapprove", "check", "Approved: remove your approval", { active: true }) : approve;
+    const buttons = {
+      open: [b("open", "external", "Open in the browser (Enter)")],
+      checkout: [b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })],
+      approve: m.canApprove || m.approvedByMe ? [approval] : [],
+      merge: m.canMerge ? [merge] : [],
+      description: [b("description", "icons/file-text", "Read the description")],
+      comment: m.canComment ? [b("comment", "comment", "Add a comment")] : [],
+      copy: [b("copy", "link", "Copy the link")],
+      ...Object.fromEntries((cfg?.actions ?? []).map((a, i) => [actionKey(a), [b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)]])),
+    };
     return h_flex().flex_wrap().justify_evenly().gap(2).pt(2)
-      .when(shown("open"), (el) => el.child(b("open", "external", "Open in the browser (Enter)")))
-      .when(shown("checkout"), (el) => el.child(b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })))
-      .when(shown("approve") && (m.canApprove || m.approvedByMe), (el) => el.child(m.approvedByMe
-        ? b("unapprove", "check", "Approved: remove your approval", { active: true })
-        : approve))
-      .when(shown("merge") && m.canMerge, (el) => el.child(merge))
-      .when(shown("description"), (el) => el.child(b("description", "icons/file-text", "Read the description")))
-      .when(shown("comment") && m.canComment, (el) => el.child(b("comment", "comment", "Add a comment")))
-      .when(shown("copy"), (el) => el.child(b("copy", "link", "Copy the link")))
-      .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)));
+      .children((cfg?.buttonOrder ?? []).filter(shown).flatMap((id) => buttons[id]));
   }
 
   avatar(t, m) {

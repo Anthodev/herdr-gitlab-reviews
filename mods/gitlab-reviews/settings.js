@@ -1,8 +1,8 @@
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, knownAgents, checking } from "herdr";
-import { loadConfig, saveConfig, iconNames } from "./store.js";
-import { parseConfig, normalizeConfig, labelList, BUTTONS, MIN_REFRESH, MAX_REFRESH } from "./config.js";
+import { ICON, loadConfig, saveConfig, iconNames } from "./store.js";
+import { parseConfig, normalizeConfig, labelList, moved, actionKey, freeId, BUTTONS, MIN_REFRESH, MAX_REFRESH } from "./config.js";
 import { PLACEHOLDER_HELP } from "./template.js";
 import { toast, message } from "./actions.js";
 import { actionIcon, searchIcons } from "./icons.js";
@@ -10,6 +10,7 @@ import { RESUMABLE } from "./sessions.js";
 import { button, iconButton, segmented, toggle, colors } from "./ui.js";
 
 const MAX_ICONS = 80;
+const BUTTON_LABELS = Object.fromEntries(BUTTONS);
 
 const field = (value, placeholder) => InputState.new({ value: value ?? "", placeholder });
 
@@ -17,7 +18,7 @@ export class SettingsDialog {
   init(p, cx) {
     this.p = p;
     this.ready = false; this.saving = false; this.error = null; this.agents = [];
-    this.icons = []; this.picker = null;
+    this.icons = []; this.picker = null; this.drag = null;
     this.fill(parseConfig(null));
     if (checking()) { this.ready = true; return; }
     cx.spawn(async (cx) => { this.release(); this.fill(await loadConfig()); this.ready = true; cx.notify(); });
@@ -28,7 +29,7 @@ export class SettingsDialog {
   fill(c) {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
     this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
-    this.hidden = new Set(c.hiddenButtons);
+    this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -39,13 +40,28 @@ export class SettingsDialog {
   }
 
   actionRow(a) {
+    const name = field(a.name, "Name shown on the button");
+    name.on("change", (_e, cx) => cx.notify());
     return {
-      kind: a.kind, where: a.where, icon: a.icon, resume: a.resume,
-      name: field(a.name, "Name shown on the button"),
+      id: a.id, name, kind: a.kind, where: a.where, icon: a.icon, resume: a.resume,
       agent: field(a.agent, "Agent key (empty: the first installed)"),
       command: TextareaState.new({ value: a.command, placeholder: "Prompt or shell command", rows: 3 }),
       followUp: TextareaState.new({ value: a.followUp, placeholder: "Follow-up message (empty: the prompt again)", rows: 2 }),
     };
+  }
+
+  addAction() {
+    const a = this.actionRow({ id: freeId(new Set(this.actions.map((x) => x.id))), name: "", icon: "", kind: "agent", agent: "", command: "", where: "terminal", resume: false, followUp: "" });
+    this.actions.push(a);
+    this.order = [...this.order, actionKey(a)];
+  }
+
+  removeAction(a) {
+    if (this.picker?.row === a) this.closePicker();
+    this.releaseRow(a);
+    this.actions = this.actions.filter((x) => x !== a);
+    this.order = this.order.filter((k) => k !== actionKey(a));
+    this.hidden.delete(actionKey(a));
   }
 
   closePicker() { this.picker?.search.release(); this.picker = null; }
@@ -78,12 +94,13 @@ export class SettingsDialog {
       statusMark: this.statusMark,
       checkUpdates: this.checkUpdates,
       hiddenButtons: [...this.hidden],
+      buttonOrder: this.order,
       labels: labelList(this.labels.value()),
       excludeLabels: labelList(this.excludeLabels.value()),
       hostname: this.hostname.value(),
       remote: this.remote.value(),
       glab: this.glab.value(),
-      actions: this.actions.map((a) => ({ name: a.name.value(), icon: a.icon, kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where, resume: a.resume, followUp: a.followUp.value() })),
+      actions: this.actions.map((a) => ({ id: a.id, name: a.name.value(), icon: a.icon, kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where, resume: a.resume, followUp: a.followUp.value() })),
     });
   }
 
@@ -113,6 +130,45 @@ export class SettingsDialog {
       .child(div().flex_none().w(230).child(control));
   }
 
+  endDrag(cx, drop) {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    if (drop && d.to !== d.from) this.order = moved(this.order, d.from, d.to);
+    cx.notify();
+  }
+
+  grip(t, i) {
+    return div().id(`glr-s-grip-${i}`).flex_none().p(4).rounded(5).cursor_grab().text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_mouse_down("left", (_e, cx) => { this.drag = { from: i, to: i }; cx.stop_propagation(); cx.notify(); })
+      .child(svg(ICON("icons/grip-vertical")).size(14));
+  }
+
+  // The line shows where the dragged row lands.
+  dropSpot(t, i, el) {
+    const d = this.drag;
+    return el.relative()
+      .when(d?.from === i, (el) => el.opacity(0.5))
+      .when(Boolean(d) && d.to === i && d.from !== i, (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
+        .when(d?.from < i, (line) => line.bottom(0)).when(d?.from > i, (line) => line.top(0))))
+      .on_mouse_move((_e, cx) => { if (this.drag && this.drag.to !== i) { this.drag.to = i; cx.notify(); } });
+  }
+
+  arrows(t, id, i) {
+    const arrow = (dir, by, tip, disabled) =>
+      iconButton(t, `${id}-${dir}`, `icons/arrow-${dir}`, tip, (_e, cx) => { this.order = moved(this.order, i, i + by); cx.notify(); }, { disabled });
+    return h_flex().flex_none().gap(2).child(arrow("up", -1, "Move up", i === 0)).child(arrow("down", 1, "Move down", i === this.order.length - 1));
+  }
+
+  buttonRow(t, id, i) {
+    const action = this.actions.find((a) => actionKey(a) === id);
+    const label = action ? action.name.value().trim() || "New action" : BUTTON_LABELS[id];
+    const row = this.row(t, label, action ? "Custom action" : null, h_flex().gap(10).items_center()
+      .child(this.arrows(t, `glr-s-move-${id}`, i))
+      .child(toggle(t, `glr-s-btn-${id}`, !this.hidden.has(id), (cx) => { if (!this.hidden.delete(id)) this.hidden.add(id); cx.notify(); })));
+    return this.dropSpot(t, i, h_flex().gap(6).items_center().child(this.grip(t, i)).child(div().flex_1().min_w(0).child(row)));
+  }
+
   section(t, title) { return div().pt(10).pb(2).text_size(11).font_semibold().text_color(t.muted).child(title.toUpperCase()); }
 
   iconPicker(t, a) {
@@ -138,11 +194,7 @@ export class SettingsDialog {
         .child(button(t, `glr-s-pick-${i}`, this.picker?.row === a ? "Close icons" : "Change icon", actionIcon(a), (_e, cx) => { this.togglePicker(a); cx.notify(); }, { tip: "Choose the icon of this action's button" }))
         .child(div().flex_1().child(this.input(t, a.name)))
         .child(segmented(t, `glr-s-kind-${i}`, [["agent", "Agent"], ["shell", "Shell"]], a.kind, (k, cx) => { a.kind = k; cx.notify(); }))
-        .child(button(t, `glr-s-del-${i}`, "", "trash", (_e, cx) => {
-          if (this.picker?.row === a) this.closePicker();
-          this.releaseRow(a);
-          this.actions.splice(i, 1); cx.notify();
-        }, { tip: "Remove this action", danger: true })))
+        .child(button(t, `glr-s-del-${i}`, "", "trash", (_e, cx) => { this.removeAction(a); cx.notify(); }, { tip: "Remove this action", danger: true })))
       .when(this.picker?.row === a, (el) => el.child(this.iconPicker(t, a)))
       .when(a.kind === "agent", (el) => el.child(v_flex().gap(4)
         .child(this.input(t, a.agent))
@@ -165,6 +217,9 @@ export class SettingsDialog {
   render() {
     const t = colors();
     return v_flex().id("glr-settings").size_full().bg(t.popover ?? t.surface).text_color(t.foreground).text_size(13)
+      .when(Boolean(this.drag), (el) => el.cursor_grabbing()
+        .on_window_mouse_move((e, cx) => { if (e.pressed_button !== "left") this.endDrag(cx, false); })
+        .on_window_mouse_up("left", (_e, cx) => this.endDrag(cx, true)))
       .child(h_flex().h(44).flex_none().px(16).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("GitLab reviews — settings")))
       .child(v_flex().id("glr-settings-body").flex_1().min_h(0).px(16).pb(12).overflow_y_scrollbar()
@@ -182,9 +237,8 @@ export class SettingsDialog {
         .child(this.row(t, "Only these labels", "Comma-separated; empty: all.", this.input(t, this.labels)))
         .child(this.row(t, "Hide these labels", "Comma-separated.", this.input(t, this.excludeLabels)))
         .child(this.section(t, "Merge request buttons"))
-        .child(div().pb(2).text_size(11.5).text_color(t.dim).child("Shown on an unfolded merge request. Keys and commands work even when their button is hidden."))
-        .children(BUTTONS.map(([id, label]) => this.row(t, label, null,
-          toggle(t, `glr-s-btn-${id}`, !this.hidden.has(id), (cx) => { if (!this.hidden.delete(id)) this.hidden.add(id); cx.notify(); }))))
+        .child(div().pb(2).text_size(11.5).text_color(t.dim).child("Shown on an unfolded merge request, in this order: drag a row or use its arrows. Keys and commands work even when their button is hidden."))
+        .children(this.order.map((id, i) => this.buttonRow(t, id, i)))
         .child(this.section(t, "Instance"))
         .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
         .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))
@@ -195,9 +249,7 @@ export class SettingsDialog {
         .child(this.section(t, "Custom actions"))
         .child(div().pb(6).text_size(11.5).text_color(t.dim).child(`Placeholders: ${PLACEHOLDER_HELP}. In a shell command they become quoted variables ("$MR_BRANCH"), so don't quote them again.`))
         .child(v_flex().gap(8).children(this.actions.map((a, i) => this.actionCard(t, a, i))))
-        .child(h_flex().pt(8).child(button(t, "glr-s-add", "Add an action", "plus", (_e, cx) => {
-          this.actions.push(this.actionRow({ name: "", icon: "", kind: "agent", agent: "", command: "", where: "terminal", resume: false, followUp: "" })); cx.notify();
-        }))))
+        .child(h_flex().pt(8).child(button(t, "glr-s-add", "Add an action", "plus", (_e, cx) => { this.addAction(); cx.notify(); }))))
       .child(h_flex().h(52).flex_none().px(16).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).text_size(12).text_color(this.error ? t.ansi1 : t.dim).truncate().child(this.error ?? (this.ready ? "" : "Reading the settings…")))
         .child(button(t, "glr-s-cancel", "Cancel", null, () => closeOverlay(this.p.overlay)))
