@@ -158,7 +158,11 @@ a block that draws nothing and follows the focused folder even before the panel 
 { "id": "gitlab-probe", "type": "block", "content": { "mod": "gitlab-reviews", "props": { "part": "probe" } }, "size": { "px": 0 } }
 ```
 
-Both publish `shared("gitlab-reviews.here")`:
+Both publish `shared("gitlab-reviews.button")`, which
+[herdr-kumi](https://github.com/Anthodev/herdr-kumi) 2.2.2 and later reads for its panel button:
+`{ icon: "mods/gitlab-reviews/gitlab-color.svg", tint: false }` on GitLab, else `null`. An icon
+picked in Kumi's Panels dialog wins over it. For any other tab bar, both also publish
+`shared("gitlab-reviews.here")`:
 
 | Field | |
 |---|---|
@@ -425,7 +429,7 @@ already exists fails: tags are never moved to make a run pass.
 | `status.js` | a merge request's status, its other problems, groups and their order (pure) |
 | `repo.js` | jj/git detection, remotes, checkout (pure, `exec` injected) |
 | `detect.js` | folder → repository → host, and whether a host is GitLab (pure) |
-| `probe.js` | the probe: publishes `gitlab-reviews.here` |
+| `probe.js` | the probe: publishes `gitlab-reviews.here` and `gitlab-reviews.button` |
 | `template.js` | placeholders for prompts and shell commands (pure) |
 | `config.js` | settings defaults and validation (pure) |
 | `icons.js` | a custom action's icon: name check, default, suggestions, search (pure) |

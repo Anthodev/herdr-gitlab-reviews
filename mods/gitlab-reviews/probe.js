@@ -2,7 +2,7 @@
 
 import { div } from "gpui-kit";
 import { exec, spaces, panes, focused, window, shared, setShared, nextCommand, checking } from "herdr";
-import { KEY, knownHosts, loadConfig } from "./store.js";
+import { ICON, KEY, knownHosts, loadConfig } from "./store.js";
 import { location } from "./location.js";
 import { hostVerdict, versionArgs, isVersionAnswer, resolveHere, inside, addHost } from "./detect.js";
 import { glab } from "./actions.js";
@@ -67,11 +67,14 @@ export class Probe {
     return null;
   }
 
-  // Sets shared(KEY.here) when it changed: setting it redraws every mod.
+  // Sets each key only when it changed: setting one redraws every mod.
   publish(cx) {
     const h = this.here;
     const value = { gitlab: this.verdict(cx), host: h?.remote?.host ?? null, path: h?.path ?? null, root: h?.root ?? null };
-    if (JSON.stringify(shared(KEY.here) ?? null) !== JSON.stringify(value)) setShared(KEY.here, value);
+    const button = value.gitlab === true ? { icon: ICON("gitlab-color"), tint: false } : null;
+    const set = (key, v) => { if (JSON.stringify(shared(key) ?? null) !== JSON.stringify(v)) setShared(key, v); };
+    set(KEY.here, value);
+    set(KEY.button, button);
   }
 
   ask(host, on, cx) {

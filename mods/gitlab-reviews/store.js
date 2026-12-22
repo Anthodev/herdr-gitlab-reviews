@@ -10,6 +10,7 @@ export const KEY = {
   stale: `${NAME}.stale`, // a dialog changed an MR: panels fetch again
   // { gitlab, host, path, root } of the focused folder, for other mods (a toolbar's icon).
   here: `${NAME}.here`,
+  button: `${NAME}.button`, // { icon, tint } for a toolbar's button (Kumi), or null: its default
   hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for
   update: `${NAME}.update`,
 };

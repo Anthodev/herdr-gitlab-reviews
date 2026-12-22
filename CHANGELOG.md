@@ -15,6 +15,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 - feat(gitlab-reviews): choose which buttons an unfolded merge request shows
 - feat(gitlab-reviews): merge a merge request after a second click, and read its description in a floating window
 - feat(gitlab-reviews): reorder a merge request's buttons, each custom action included, and hide a custom action, in the settings, by drag and drop or with arrows
+- feat(gitlab-reviews): publish the panel button's icon, in color on GitLab, for Kumi
 
 ### Maintenance
 
