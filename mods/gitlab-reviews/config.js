@@ -17,6 +17,8 @@ export const DEFAULT_ACTIONS = [
     agent: "",
     command: "Review the GitLab merge request !{iid} ({url}): branch {branch} into {target}. Read the diff with `glab mr diff {iid}`, then report bugs, risks and suggestions by severity.",
     where: "terminal",
+    resume: false,
+    followUp: "",
   },
 ];
 
@@ -57,6 +59,8 @@ export function normalizeAction(a) {
     agent: str(a.agent),
     command,
     where: WHERE.includes(a.where) ? a.where : "terminal",
+    resume: bool(a.resume, false),
+    followUp: str(a.followUp),
   };
 }
 

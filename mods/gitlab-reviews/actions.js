@@ -1,6 +1,8 @@
-import { exec, run, notify, window, knownAgents } from "herdr";
+import { exec, hc, run, notify, window, knownAgents, agents, terminals } from "herdr";
+import { randomUUID } from "crypto";
 import { approveArgs, noteArgs, glabError } from "./gitlab.js";
 import { fillPrompt, shellArgv } from "./template.js";
+import { program, canResume, sessionKey, startArgv, resumeArgv, savedArgv, liveTerminal } from "./sessions.js";
 
 export const message = (e) => String(e?.message ?? e);
 
@@ -36,7 +38,7 @@ export async function addNote(cfg, ctx, mr, body) {
 // Some agents don't read a bare last argument as their first message (Antigravity needs -i).
 const PROMPT_FLAG = { agy: "-i" };
 function agentStart(argv, task) {
-  const prog = String(argv?.[0] ?? "").split(/[\\/]/).pop().replace(/\.(exe|cmd|bat|ps1)$/i, "").toLowerCase();
+  const prog = program(argv);
   return PROMPT_FLAG[prog] ? { argv: [...argv, PROMPT_FLAG[prog], task] } : { argv, task };
 }
 
@@ -47,6 +49,39 @@ export function chooseAgent(list, wanted) {
   return installed[0] ?? null;
 }
 
+/** @returns {{ id: string, root: string | null } | null} */
+function readSession(key) {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
+}
+
+async function isSaved(argv, id, on) {
+  const [cmd, ...args] = savedArgv(argv, id);
+  try { return (await exec(cmd, args, { on })).code === 0; } catch { return false; }
+}
+
+// The first click starts the session; the next ones follow up in it, reopened if it was closed.
+async function runInSession(action, argv, name, mr, ctx) {
+  const key = sessionKey(action, argv, mr, ctx), old = readSession(key);
+  const followUp = fillPrompt(action.followUp || action.command, mr, ctx);
+  if (old) {
+    const terminal = liveTerminal(terminals(), agents(), old.id);
+    if (terminal) {
+      run("agent.focus", { terminal });
+      const r = await hc(["send", "--", terminal, followUp]);
+      if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || "The agent did not get the message");
+      return;
+    }
+    if (await isSaved(argv, old.id, ctx.on)) {
+      // Agents look a session up by the folder it started in.
+      run("tab.new", inFolder({ name, argv: resumeArgv(argv, old.id), task: followUp }, old.root));
+      return;
+    }
+  }
+  const id = randomUUID();
+  run("tab.new", inFolder({ name, argv: startArgv(argv, id), task: fillPrompt(action.command, mr, ctx) }, ctx.root));
+  localStorage.setItem(key, JSON.stringify({ id, root: ctx.root ?? null }));
+}
+
 // ctx: { root, host, on }. Returns a sentence for a toast, or null.
 export async function runCustom(action, mr, ctx) {
   const name = `!${mr.iid} ${action.name}`.slice(0, 40);
@@ -55,6 +90,7 @@ export async function runCustom(action, mr, ctx) {
     const agent = chooseAgent(list, action.agent);
     if (!agent) throw new Error(action.agent ? `No agent called "${action.agent}" (known: ${list.map((a) => a.key).join(", ") || "none"})` : "No agent is installed");
     if (!agent.installed) throw new Error(`${agent.name} is not installed here`);
+    if (action.resume && canResume(agent.run)) { await runInSession(action, agent.run, name, mr, ctx); return null; }
     run("tab.new", inFolder({ name, ...agentStart(agent.run, fillPrompt(action.command, mr, ctx)) }, ctx.root));
     return null;
   }

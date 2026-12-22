@@ -264,6 +264,14 @@ The gear at the top of the panel opens the settings. They are saved to
 | `agent` | agent kind only: a key of Herdr's known agents (`claude`, `codex`, `pi`…; the settings list the installed ones); empty: the first installed |
 | `command` | the prompt, or the shell command |
 | `where` | shell kind only: `"terminal"`, a new tab that stays open until Enter, or `"background"`, whose last output line shows in a notification |
+| `resume` | agent kind only, off by default: `true` follows up in the session this action started for the merge request instead of starting another one, below |
+| `followUp` | with `resume`: the message that session gets, e.g. `"The branch changed: review {ref} again"`; empty: the prompt again |
+
+With `resume`, the first click starts a session with the prompt; the next ones on the same merge
+request go to its terminal and send `followUp`, or reopen the session with it if you closed it. Each
+action keeps its own session. A session started before `resume` was on isn't known, and one the agent
+no longer has on disk starts over. Only `claude` and `pi` can do it: other agents start a new session
+each time.
 
 Placeholders, in prompts and commands: `{iid}`, `{ref}` (`!12`), `{title}`, `{url}`, `{branch}`,
 `{target}`, `{project}`, `{author}`, `{host}` and `{folder}` (the repository's root).

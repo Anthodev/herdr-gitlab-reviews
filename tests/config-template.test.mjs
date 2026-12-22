@@ -16,7 +16,10 @@ test("config: defaults, bounds, labels, actions", () => {
   assert.equal(normalizeConfig({ statusMark: "both" }).statusMark, "both");
   assert.equal(normalizeConfig({ statusMark: "nope" }).statusMark, "bar");
   assert.equal(c.hostname, "git.corp.io");
-  assert.deepEqual(c.actions, [{ name: "x", icon: "", kind: "shell", agent: "", command: "echo", where: "terminal" }]);
+  assert.deepEqual(c.actions, [{ name: "x", icon: "", kind: "shell", agent: "", command: "echo", where: "terminal", resume: false, followUp: "" }]);
+  const again = normalizeConfig({ actions: [{ name: "r", kind: "agent", command: "p", resume: true, followUp: " Look again at {ref} " }] }).actions[0];
+  assert.equal(again.resume, true);
+  assert.equal(again.followUp, "Look again at {ref}");
   assert.deepEqual(normalizeConfig({ actions: [] }).actions, []);
   assert.deepEqual(labelList([" x ", "x", ""]), ["x"]);
   assert.deepEqual(parseConfig(serializeConfig(c)), c);

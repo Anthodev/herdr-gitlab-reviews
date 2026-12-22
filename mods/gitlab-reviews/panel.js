@@ -36,7 +36,7 @@ function whenText(entry, loading) {
 }
 
 function actionTip(a) {
-  if (a.kind === "agent") return `Start ${a.agent || "an agent"} with this prompt`;
+  if (a.kind === "agent") return `Start ${a.agent || "an agent"} with this prompt${a.resume ? ", or follow up in its session" : ""}`;
   return a.where === "background" ? "Run in the background" : "Run in a new terminal tab";
 }
 

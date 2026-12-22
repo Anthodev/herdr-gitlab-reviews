@@ -6,6 +6,7 @@ import { parseConfig, normalizeConfig, labelList, MIN_REFRESH, MAX_REFRESH } fro
 import { PLACEHOLDER_HELP } from "./template.js";
 import { toast, message } from "./actions.js";
 import { actionIcon, searchIcons } from "./icons.js";
+import { RESUMABLE } from "./sessions.js";
 import { button, iconButton, segmented, toggle, colors } from "./ui.js";
 
 const MAX_ICONS = 80;
@@ -38,10 +39,11 @@ export class SettingsDialog {
 
   actionRow(a) {
     return {
-      kind: a.kind, where: a.where, icon: a.icon,
+      kind: a.kind, where: a.where, icon: a.icon, resume: a.resume,
       name: field(a.name, "Name shown on the button"),
       agent: field(a.agent, "Agent key (empty: the first installed)"),
       command: TextareaState.new({ value: a.command, placeholder: "Prompt or shell command", rows: 3 }),
+      followUp: TextareaState.new({ value: a.followUp, placeholder: "Follow-up message (empty: the prompt again)", rows: 2 }),
     };
   }
 
@@ -60,8 +62,10 @@ export class SettingsDialog {
   release() {
     this.closePicker();
     for (const s of [this.refresh, this.labels, this.excludeLabels, this.hostname, this.remote, this.glab]) s?.release();
-    for (const a of this.actions ?? []) { a.name.release(); a.agent.release(); a.command.release(); }
+    for (const a of this.actions ?? []) this.releaseRow(a);
   }
+
+  releaseRow(a) { for (const s of [a.name, a.agent, a.command, a.followUp]) s.release(); }
 
   collect() {
     return normalizeConfig({
@@ -77,7 +81,7 @@ export class SettingsDialog {
       hostname: this.hostname.value(),
       remote: this.remote.value(),
       glab: this.glab.value(),
-      actions: this.actions.map((a) => ({ name: a.name.value(), icon: a.icon, kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where })),
+      actions: this.actions.map((a) => ({ name: a.name.value(), icon: a.icon, kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where, resume: a.resume, followUp: a.followUp.value() })),
     });
   }
 
@@ -134,7 +138,7 @@ export class SettingsDialog {
         .child(segmented(t, `glr-s-kind-${i}`, [["agent", "Agent"], ["shell", "Shell"]], a.kind, (k, cx) => { a.kind = k; cx.notify(); }))
         .child(button(t, `glr-s-del-${i}`, "", "trash", (_e, cx) => {
           if (this.picker?.row === a) this.closePicker();
-          a.name.release(); a.agent.release(); a.command.release();
+          this.releaseRow(a);
           this.actions.splice(i, 1); cx.notify();
         }, { tip: "Remove this action", danger: true })))
       .when(this.picker?.row === a, (el) => el.child(this.iconPicker(t, a)))
@@ -146,7 +150,14 @@ export class SettingsDialog {
         .child(div().child("Run"))
         .child(segmented(t, `glr-s-where-${i}`, [["terminal", "In a new tab"], ["background", "In the background"]], a.where, (w, cx) => { a.where = w; cx.notify(); }))))
       .child(div().h(70).rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background).p(6)
-        .child(Textarea.new(a.command).size_full().text_size(12.5)));
+        .child(Textarea.new(a.command).size_full().text_size(12.5)))
+      .when(a.kind === "agent", (el) => el.child(h_flex().gap(8).items_center()
+        .child(v_flex().flex_1().min_w(0).gap(1)
+          .child(div().text_size(12).child("Resume the merge request's session"))
+          .child(div().text_size(11.5).text_color(t.dim).child(`The next clicks send the message below to the session this action started. With ${RESUMABLE.join(" and ")} only.`)))
+        .child(toggle(t, `glr-s-resume-${i}`, a.resume, (cx) => { a.resume = !a.resume; cx.notify(); }))))
+      .when(a.kind === "agent" && a.resume, (el) => el.child(div().h(52).rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background).p(6)
+        .child(Textarea.new(a.followUp).size_full().text_size(12.5))));
   }
 
   render() {
@@ -179,7 +190,7 @@ export class SettingsDialog {
         .child(div().pb(6).text_size(11.5).text_color(t.dim).child(`Placeholders: ${PLACEHOLDER_HELP}. In a shell command they become quoted variables ("$MR_BRANCH"), so don't quote them again.`))
         .child(v_flex().gap(8).children(this.actions.map((a, i) => this.actionCard(t, a, i))))
         .child(h_flex().pt(8).child(button(t, "glr-s-add", "Add an action", "plus", (_e, cx) => {
-          this.actions.push(this.actionRow({ name: "", icon: "", kind: "agent", agent: "", command: "", where: "terminal" })); cx.notify();
+          this.actions.push(this.actionRow({ name: "", icon: "", kind: "agent", agent: "", command: "", where: "terminal", resume: false, followUp: "" })); cx.notify();
         }))))
       .child(h_flex().h(52).flex_none().px(16).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).text_size(12).text_color(this.error ? t.ansi1 : t.dim).truncate().child(this.error ?? (this.ready ? "" : "Reading the settings…")))
