@@ -15,6 +15,9 @@ test("config: defaults, bounds, labels, actions", () => {
   assert.equal(c.statusMark, "bar");
   assert.equal(normalizeConfig({ statusMark: "both" }).statusMark, "both");
   assert.equal(normalizeConfig({ statusMark: "nope" }).statusMark, "bar");
+  assert.deepEqual(c.hiddenButtons, []);
+  assert.deepEqual(normalizeConfig({ hiddenButtons: "copy" }).hiddenButtons, []);
+  assert.deepEqual(parseConfig(serializeConfig({ hiddenButtons: ["copy", "nope", "open", "copy"] })).hiddenButtons, ["open", "copy"]);
   assert.equal(c.hostname, "git.corp.io");
   assert.deepEqual(c.actions, [{ name: "x", icon: "", kind: "shell", agent: "", command: "echo", where: "terminal", resume: false, followUp: "" }]);
   const again = normalizeConfig({ actions: [{ name: "r", kind: "agent", command: "p", resume: true, followUp: " Look again at {ref} " }] }).actions[0];

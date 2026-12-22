@@ -424,20 +424,21 @@ export class Panel {
     const busy = this.busy.get(m.key), cfg = this.cfg, b = (id, icon, tip, opts = {}) =>
       iconButton(t, `glr-a-${id}-${m.key}`, busy === id ? "refresh" : icon, tip, (_e, cx) => this.act(m, id, cx),
         { ...opts, spin: busy === id, disabled: opts.disabled || busy === id });
+    const shown = (id) => !cfg?.hiddenButtons.includes(id);
     const jj = this.ctx?.vcs === "jj";
     const verb = jj ? `jj new on bookmark ${m.branch}` : `Switch to ${m.branch}`;
     const checkoutTip = this.canCheckout(m) ? `${verb} (c)` : "Focus a terminal in this merge request's repository to check it out";
     const armed = this.armed === m.key, approve = armed
       ? b("approve", "check", `Click again to approve !${m.iid}`, { armed: t.ansi3 })
       : b("approve", "check", "Approve this merge request");
-    return h_flex().flex_wrap().justify_between().gap(2).pt(2).ml(-6)
-      .child(b("open", "external", "Open in the browser (Enter)"))
-      .child(b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) }))
-      .when(m.canApprove || m.approvedByMe, (el) => el.child(m.approvedByMe
+    return h_flex().flex_wrap().justify_evenly().gap(2).pt(2)
+      .when(shown("open"), (el) => el.child(b("open", "external", "Open in the browser (Enter)")))
+      .when(shown("checkout"), (el) => el.child(b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })))
+      .when(shown("approve") && (m.canApprove || m.approvedByMe), (el) => el.child(m.approvedByMe
         ? b("unapprove", "check", "Approved: remove your approval", { active: true })
         : approve))
-      .when(m.canComment, (el) => el.child(b("comment", "comment", "Add a comment")))
-      .child(b("copy", "link", "Copy the link"))
+      .when(shown("comment") && m.canComment, (el) => el.child(b("comment", "comment", "Add a comment")))
+      .when(shown("copy"), (el) => el.child(b("copy", "link", "Copy the link")))
       .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)));
   }
 

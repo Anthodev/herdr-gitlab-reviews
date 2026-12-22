@@ -9,6 +9,14 @@ export const MARKS = ["bar", "fill", "both"];
 export const ACTION_KINDS = ["agent", "shell"];
 export const WHERE = ["terminal", "background"];
 
+export const BUTTONS = [
+  ["open", "Open in the browser"],
+  ["checkout", "Check out the branch"],
+  ["approve", "Approve"],
+  ["comment", "Comment"],
+  ["copy", "Copy the link"],
+];
+
 export const DEFAULT_ACTIONS = [
   {
     name: "Review with an agent",
@@ -30,6 +38,7 @@ export const DEFAULTS = {
   avatars: true,
   statusMark: "bar",
   checkUpdates: true,
+  hiddenButtons: [],
   labels: [],
   excludeLabels: [],
   hostname: "",
@@ -75,6 +84,7 @@ export function normalizeConfig(raw) {
     avatars: bool(c.avatars, DEFAULTS.avatars),
     statusMark: MARKS.includes(c.statusMark) ? c.statusMark : DEFAULTS.statusMark,
     checkUpdates: bool(c.checkUpdates, DEFAULTS.checkUpdates),
+    hiddenButtons: BUTTONS.map(([id]) => id).filter((id) => Array.isArray(c.hiddenButtons) && c.hiddenButtons.includes(id)),
     labels: labelList(c.labels),
     excludeLabels: labelList(c.excludeLabels),
     hostname: str(c.hostname).replace(/^https?:\/\//i, "").replace(/\/+$/, ""),

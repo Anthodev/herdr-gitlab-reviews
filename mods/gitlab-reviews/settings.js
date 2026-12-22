@@ -2,7 +2,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, knownAgents, checking } from "herdr";
 import { loadConfig, saveConfig, iconNames } from "./store.js";
-import { parseConfig, normalizeConfig, labelList, MIN_REFRESH, MAX_REFRESH } from "./config.js";
+import { parseConfig, normalizeConfig, labelList, BUTTONS, MIN_REFRESH, MAX_REFRESH } from "./config.js";
 import { PLACEHOLDER_HELP } from "./template.js";
 import { toast, message } from "./actions.js";
 import { actionIcon, searchIcons } from "./icons.js";
@@ -28,6 +28,7 @@ export class SettingsDialog {
   fill(c) {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
     this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
+    this.hidden = new Set(c.hiddenButtons);
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -76,6 +77,7 @@ export class SettingsDialog {
       avatars: this.avatars,
       statusMark: this.statusMark,
       checkUpdates: this.checkUpdates,
+      hiddenButtons: [...this.hidden],
       labels: labelList(this.labels.value()),
       excludeLabels: labelList(this.excludeLabels.value()),
       hostname: this.hostname.value(),
@@ -179,6 +181,10 @@ export class SettingsDialog {
           segmented(t, "glr-s-mark", [["bar", "Bar"], ["fill", "Background"], ["both", "Both"]], this.statusMark, (m, cx) => { this.statusMark = m; cx.notify(); })))
         .child(this.row(t, "Only these labels", "Comma-separated; empty: all.", this.input(t, this.labels)))
         .child(this.row(t, "Hide these labels", "Comma-separated.", this.input(t, this.excludeLabels)))
+        .child(this.section(t, "Merge request buttons"))
+        .child(div().pb(2).text_size(11.5).text_color(t.dim).child("Shown on an unfolded merge request. Keys and commands work even when their button is hidden."))
+        .children(BUTTONS.map(([id, label]) => this.row(t, label, null,
+          toggle(t, `glr-s-btn-${id}`, !this.hidden.has(id), (cx) => { if (!this.hidden.delete(id)) this.hidden.add(id); cx.notify(); }))))
         .child(this.section(t, "Instance"))
         .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
         .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))
