@@ -8,6 +8,7 @@ import { groupAll, pipelineFact, plural } from "./status.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
 import { glab, openUrl, setApproval, runCustom, toast, message } from "./actions.js";
+import { actionIcon } from "./icons.js";
 import { location } from "./location.js";
 import { blockShown } from "./visibility.js";
 import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./ratelimit.js";
@@ -437,7 +438,7 @@ export class Panel {
         : approve))
       .when(m.canComment, (el) => el.child(b("comment", "comment", "Add a comment")))
       .child(b("copy", "link", "Copy the link"))
-      .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, a.kind === "agent" ? "sparkles" : "terminal", `${a.name}: ${actionTip(a)}`)));
+      .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)));
   }
 
   avatar(t, m) {

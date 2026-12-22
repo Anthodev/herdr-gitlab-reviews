@@ -28,6 +28,11 @@ export async function installedVersion() {
   try { return JSON.parse(await readTextFile(`${slash(appHome())}/mods/${NAME}/mod.json`) ?? "{}").version ?? null; } catch { return null; }
 }
 
+export async function iconNames() {
+  const files = await fs.readdir(`${slash(appHome())}/mods/${NAME}/icons`);
+  return files.filter((f) => f.endsWith(".svg")).map((f) => f.slice(0, -4));
+}
+
 export async function readConfigText() {
   try { return await readTextFile(configPath()); } catch { return null; }
 }

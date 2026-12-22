@@ -1,5 +1,7 @@
 // The file never holds a credential: requests go through `glab`, which keeps its own tokens.
 
+import { iconName } from "./icons.js";
+
 export const MIN_REFRESH = 30;
 export const MAX_REFRESH = 3600;
 export const SCOPES = ["project", "all"];
@@ -10,6 +12,7 @@ export const WHERE = ["terminal", "background"];
 export const DEFAULT_ACTIONS = [
   {
     name: "Review with an agent",
+    icon: "",
     kind: "agent",
     agent: "",
     command: "Review the GitLab merge request !{iid} ({url}): branch {branch} into {target}. Read the diff with `glab mr diff {iid}`, then report bugs, risks and suggestions by severity.",
@@ -49,6 +52,7 @@ export function normalizeAction(a) {
   if (!name || !command) return null;
   return {
     name,
+    icon: iconName(a.icon),
     kind: ACTION_KINDS.includes(a.kind) ? a.kind : "shell",
     agent: str(a.agent),
     command,

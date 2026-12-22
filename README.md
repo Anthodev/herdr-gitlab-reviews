@@ -245,6 +245,7 @@ The gear at the top of the panel opens the settings. They are saved to
     },
     {
       "name": "Diff",
+      "icon": "file-diff",
       "kind": "shell",
       "command": "glab mr diff {iid} | less -R",
       "where": "terminal"
@@ -258,6 +259,7 @@ The gear at the top of the panel opens the settings. They are saved to
 | Field | |
 |---|---|
 | `name` | the button's label |
+| `icon` | the button's icon, a name from [Tabler Icons](https://tabler.io/icons) (outline, no brand logos), e.g. `"rocket"`; the settings have a searchable picker. Empty: sparkles for an agent, a terminal for a shell command |
 | `kind` | `"agent"`: a new tab with an agent and the prompt as its first message; `"shell"`: a command run by `sh -c` |
 | `agent` | agent kind only: a key of Herdr's known agents (`claude`, `codex`, `pi`…; the settings list the installed ones); empty: the first installed |
 | `command` | the prompt, or the shell command |
@@ -410,6 +412,7 @@ already exists fails: tags are never moved to make a run pass.
 | `probe.js` | the probe: publishes `gitlab-reviews.here` |
 | `template.js` | placeholders for prompts and shell commands (pure) |
 | `config.js` | settings defaults and validation (pure) |
+| `icons.js` | a custom action's icon: name check, default, suggestions, search (pure) |
 | `actions.js` | browser, approve, comment, custom actions |
 | `settings.js`, `comment.js` | the dialogs |
 | `visibility.js` | whether the panel's block is on screen, from the layout tree (pure) |
@@ -446,4 +449,5 @@ Herdr app.
 [MIT](LICENSE).
 
 The icons, except GitLab's, come from [Tabler Icons](https://tabler.io/icons) by Paweł Kuna, under
-the [MIT license](mods/gitlab-reviews/tabler-icons.LICENSE).
+the [MIT license](mods/gitlab-reviews/tabler-icons.LICENSE). `mods/gitlab-reviews/icons/` holds the
+full outline set of version 3.61.0, minified and without the brand logos.

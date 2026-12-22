@@ -1,11 +1,14 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, knownAgents, checking } from "herdr";
-import { loadConfig, saveConfig } from "./store.js";
+import { loadConfig, saveConfig, iconNames } from "./store.js";
 import { parseConfig, normalizeConfig, labelList, MIN_REFRESH, MAX_REFRESH } from "./config.js";
 import { PLACEHOLDER_HELP } from "./template.js";
 import { toast, message } from "./actions.js";
-import { button, segmented, toggle, colors } from "./ui.js";
+import { actionIcon, searchIcons } from "./icons.js";
+import { button, iconButton, segmented, toggle, colors } from "./ui.js";
+
+const MAX_ICONS = 80;
 
 const field = (value, placeholder) => InputState.new({ value: value ?? "", placeholder });
 
@@ -13,10 +16,12 @@ export class SettingsDialog {
   init(p, cx) {
     this.p = p;
     this.ready = false; this.saving = false; this.error = null; this.agents = [];
+    this.icons = []; this.picker = null;
     this.fill(parseConfig(null));
     if (checking()) { this.ready = true; return; }
     cx.spawn(async (cx) => { this.release(); this.fill(await loadConfig()); this.ready = true; cx.notify(); });
     cx.spawn(async (cx) => { try { this.agents = (await knownAgents()) ?? []; cx.notify(); } catch { /* none listed */ } });
+    cx.spawn(async (cx) => { try { this.icons = await iconNames(); cx.notify(); } catch { /* the picker says so */ } });
   }
 
   fill(c) {
@@ -33,14 +38,27 @@ export class SettingsDialog {
 
   actionRow(a) {
     return {
-      kind: a.kind, where: a.where,
+      kind: a.kind, where: a.where, icon: a.icon,
       name: field(a.name, "Name shown on the button"),
       agent: field(a.agent, "Agent key (empty: the first installed)"),
       command: TextareaState.new({ value: a.command, placeholder: "Prompt or shell command", rows: 3 }),
     };
   }
 
+  closePicker() { this.picker?.search.release(); this.picker = null; }
+
+  togglePicker(a) {
+    const open = this.picker?.row !== a;
+    this.closePicker();
+    if (!open) return;
+    const search = field("", "Search an icon, e.g. rocket");
+    search.on("change", (_e, cx) => cx.notify());
+    this.picker = { row: a, search };
+    search.focus();
+  }
+
   release() {
+    this.closePicker();
     for (const s of [this.refresh, this.labels, this.excludeLabels, this.hostname, this.remote, this.glab]) s?.release();
     for (const a of this.actions ?? []) { a.name.release(); a.agent.release(); a.command.release(); }
   }
@@ -59,7 +77,7 @@ export class SettingsDialog {
       hostname: this.hostname.value(),
       remote: this.remote.value(),
       glab: this.glab.value(),
-      actions: this.actions.map((a) => ({ name: a.name.value(), kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where })),
+      actions: this.actions.map((a) => ({ name: a.name.value(), icon: a.icon, kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where })),
     });
   }
 
@@ -91,16 +109,35 @@ export class SettingsDialog {
 
   section(t, title) { return div().pt(10).pb(2).text_size(11).font_semibold().text_color(t.muted).child(title.toUpperCase()); }
 
+  iconPicker(t, a) {
+    const query = this.picker.search.value(), found = searchIcons(this.icons, query, MAX_ICONS);
+    const pick = (icon, cx) => { a.icon = icon; this.closePicker(); cx.notify(); };
+    let note = null;
+    if (this.icons.length === 0) note = "The icons could not be read.";
+    else if (found.length === 0) note = "No icon has this name.";
+    else if (found.length === MAX_ICONS) note = `The first ${MAX_ICONS}: type more to narrow them.`;
+    return v_flex().gap(6)
+      .child(h_flex().gap(6).items_center()
+        .child(div().flex_1().child(this.input(t, this.picker.search)))
+        .when(Boolean(a.icon), (el) => el.child(button(t, "glr-s-icon-default", "Default icon", null, (_e, cx) => pick("", cx)))))
+      .child(h_flex().flex_wrap().gap(2).children(found.map((n) =>
+        iconButton(t, `glr-s-icon-${n}`, `icons/${n}`, n, (_e, cx) => pick(n, cx), { active: n === a.icon }))))
+      .when(Boolean(note), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(note)));
+  }
+
   actionCard(t, a, i) {
     const agentKeys = this.agents.filter((x) => x.installed).map((x) => x.key);
     return v_flex().gap(6).p(8).rounded(8).border_1().border_color(t.border).bg(t.surface)
       .child(h_flex().gap(6).items_center()
+        .child(button(t, `glr-s-pick-${i}`, this.picker?.row === a ? "Close icons" : "Change icon", actionIcon(a), (_e, cx) => { this.togglePicker(a); cx.notify(); }, { tip: "Choose the icon of this action's button" }))
         .child(div().flex_1().child(this.input(t, a.name)))
         .child(segmented(t, `glr-s-kind-${i}`, [["agent", "Agent"], ["shell", "Shell"]], a.kind, (k, cx) => { a.kind = k; cx.notify(); }))
         .child(button(t, `glr-s-del-${i}`, "", "trash", (_e, cx) => {
+          if (this.picker?.row === a) this.closePicker();
           a.name.release(); a.agent.release(); a.command.release();
           this.actions.splice(i, 1); cx.notify();
         }, { tip: "Remove this action", danger: true })))
+      .when(this.picker?.row === a, (el) => el.child(this.iconPicker(t, a)))
       .when(a.kind === "agent", (el) => el.child(v_flex().gap(4)
         .child(this.input(t, a.agent))
         .when(agentKeys.length > 0, (el) => el.child(h_flex().flex_wrap().gap(4).children(agentKeys.map((k) =>
@@ -142,7 +179,7 @@ export class SettingsDialog {
         .child(div().pb(6).text_size(11.5).text_color(t.dim).child(`Placeholders: ${PLACEHOLDER_HELP}. In a shell command they become quoted variables ("$MR_BRANCH"), so don't quote them again.`))
         .child(v_flex().gap(8).children(this.actions.map((a, i) => this.actionCard(t, a, i))))
         .child(h_flex().pt(8).child(button(t, "glr-s-add", "Add an action", "plus", (_e, cx) => {
-          this.actions.push(this.actionRow({ name: "", kind: "agent", agent: "", command: "", where: "terminal" })); cx.notify();
+          this.actions.push(this.actionRow({ name: "", icon: "", kind: "agent", agent: "", command: "", where: "terminal" })); cx.notify();
         }))))
       .child(h_flex().h(52).flex_none().px(16).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).text_size(12).text_color(this.error ? t.ansi1 : t.dim).truncate().child(this.error ?? (this.ready ? "" : "Reading the settings…")))
