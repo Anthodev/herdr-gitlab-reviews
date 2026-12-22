@@ -48,22 +48,21 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 
 ## Features
 
-- **Three views.** All, Created and Assigned, with their counts, in a switch at the top of the
-  panel. All shows two groups under a discreet heading: what you created (self-assigned too), then
-  what others created and waits on you. Assigned is that second group: review requests included
-  (a setting), your own merge requests left out, even self-assigned (they are in Created).
-  Approved merge requests (GitLab's required approvals in, or approved by you) go last in their
-  list, faded on a soft green, until selected. A merge request with conflicts is hatched in soft
-  red, selected or not; approved, it is still faded and last, its red hatching over the green.
-  When it is your turn, a merge request goes first in its list, oldest first, on soft yellow: on
-  yours, a reviewer requested changes or commented; on someone else's, you did and they asked you
-  to review again. Once approved, it no longer is. A failed pipeline goes before all of them, oldest
-  first, on soft red, approved or not.
-- **Pipelines at a glance.** A dot per merge request: passed, failed, running (pulsing), pending,
-  manual, canceled or skipped; an empty ring when there is none.
-- **Who and what.** The author's avatar (initials until it is downloaded, or when it can't be), a
-  Draft badge, branch → target, your role (assigned, review), labels in their GitLab colors,
-  comments, and who approved.
+- **A status in a word.** Each merge request takes two lines: its title, then where it stands
+  (Ready, Conflicts, CI failed, Threads, Review…), the most actionable problem first. Its other
+  problems are icons beside it; every status explains itself in a tooltip. The status color is a bar
+  on the left, the background, or both (a setting).
+- **Grouped by whose turn it is.** Needs you (what you can merge first, then by priority, oldest
+  first), In progress (GitLab is working on it), Waiting on others, and Drafts. A reviewer's turn
+  is their review; whatever only the author can fix is not.
+- **Three views and a filter.** All, Created (yours, self-assigned too) and Assigned (what others
+  created and waits on you, review requests included by a setting), with their counts. In All, the
+  others' merge requests name their author and your avatar is ringed (your initials filled) in the accent color. The filter
+  button lists the statuses in the view: click some to keep only those.
+- **The rest at a glance.** The author's avatar (initials until it is downloaded, or when it can't
+  be), the last update, the ticket named in the title, the pipeline, the approvals (given/required)
+  and the comments. Selected, a merge request shows its full title, its other problems in words,
+  branch → target, its labels in their GitLab colors, and its actions.
 - **Checkout.** In a jj repository: fetch the bookmark, track it and `jj new` on it. In a git one:
   fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
   comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).
@@ -219,6 +218,7 @@ The gear at the top of the panel opens the settings. They are saved to
 | `includeDrafts` | `true` | show draft merge requests |
 | `includeReviewRequests` | `true` | list review requests in Assigned |
 | `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
+| `statusMark` | `"bar"` | how a merge request shows its status color: `"bar"` on its left, `"fill"` its background, or `"both"` |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |
 | `hostname` | `""` | the GitLab host; empty: the remote's. Set it when the API host differs from the SSH remote's, or for `"all"` outside a repository (empty there: glab's default host) |
@@ -288,14 +288,17 @@ session, never to a token: no setting of the mod can show them there.
 - **Hidden, it does nothing.** Herdr keeps a hidden panel alive with its timers. The panel reads
   the layout every second and runs no `glab`, `git` or `jj` while it is not on screen or the
   window is hidden; a refresh that came due meanwhile runs the second it shows again.
-- **One request per refresh.** One GraphQL query fetches the three lists. Its complexity is 179 on
-  gitlab.com, under the limit per query (200 anonymous, 250 logged in).
+- **Two requests per refresh.** One GraphQL query fetches the three lists, a second their merge
+  facts (merge status, threads, approvals required): together they would exceed GitLab's limit per
+  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 236 and 95. A field the
+  instance doesn't have is left out; if the second query fails, the list still shows and says its
+  statuses are incomplete.
 - **Local commands on a repository change only.** Moving within a repository runs nothing;
   entering another runs `jj root`, `git rev-parse` and `git remote -v`, a few ms each.
 - **Drawing.** About 1 ms for 15 merge requests, 9 ms for the worst case of 150.
 - **No piling up.** A refresh is ignored while a request runs. Avatars download three at a time,
   once each, only while the panel shows.
-- **Rate limits.** At most 120 requests an hour (30 s delay), far below GitLab's limits
+- **Rate limits.** At most 240 requests an hour (30 s delay), far below GitLab's limits
   (gitlab.com Free: 5,000 an hour and 100 a minute per user; self-managed: off by default, 7,200
   an hour when an admin turns it on). The quota is shared with everything else that uses your
   account, agents running `glab` included. When GitLab answers 429, the panel keeps its list, shows
@@ -384,7 +387,8 @@ already exists fails: tags are never moved to make a run pass.
 |---|---|
 | `main.js` | picks the face: panel, settings dialog, comment dialog or probe |
 | `panel.js` | the panel: folder → repository → remote, fetching, views, actions, keys |
-| `gitlab.js` | remote parsing, the GraphQL query, rows, groups, filters, glab argv, errors (pure) |
+| `gitlab.js` | remote parsing, the GraphQL queries, rows, titles, views, filters, glab argv, errors (pure) |
+| `status.js` | a merge request's status, its other problems, groups and their order (pure) |
 | `repo.js` | jj/git detection, remotes, checkout (pure, `exec` injected) |
 | `detect.js` | folder → repository → host, and whether a host is GitLab (pure) |
 | `probe.js` | the probe: publishes `gitlab-reviews.here` |

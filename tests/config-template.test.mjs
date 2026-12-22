@@ -12,6 +12,9 @@ test("config: defaults, bounds, labels, actions", () => {
   assert.equal(c.refreshSeconds, MIN_REFRESH);
   assert.equal(c.scope, "project");
   assert.deepEqual(c.labels, ["a", "b"]);
+  assert.equal(c.statusMark, "bar");
+  assert.equal(normalizeConfig({ statusMark: "both" }).statusMark, "both");
+  assert.equal(normalizeConfig({ statusMark: "nope" }).statusMark, "bar");
   assert.equal(c.hostname, "git.corp.io");
   assert.deepEqual(c.actions, [{ name: "x", kind: "shell", agent: "", command: "echo", where: "terminal" }]);
   assert.deepEqual(normalizeConfig({ actions: [] }).actions, []);

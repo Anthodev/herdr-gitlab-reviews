@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRemote, displayTitle, groupAll, buildQuery, graphqlArgs, approveArgs, noteArgs, fromResponse, filterMrs, inView, counts, glabError, ago, pipelineInfo } from "../mods/gitlab-reviews/gitlab.js";
+import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, noteArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
 
 test("parseRemote: ssh, scp, https, ports, subgroups", () => {
   assert.deepEqual(parseRemote("git@gitlab.com:group/proj.git"), { host: "gitlab.com", path: "group/proj" });
@@ -55,56 +55,39 @@ test("fromResponse merges roles and sorts by update", () => {
   assert.equal(mrs[0].pipeline, "success");
   assert.deepEqual(counts(mrs), { all: 3, created: 2, assigned: 1 });
   assert.deepEqual(inView(mrs, "assigned").map((m) => m.iid), ["2"], "self-assigned 3 stays in Created only");
-  assert.deepEqual(groupAll(mrs).map((g) => [g.id, g.mrs.map((m) => m.iid)]), [["created", ["3", "1"]], ["assigned", ["2"]]]);
-  assert.deepEqual(inView(mrs, "all").map((m) => m.iid), ["3", "1", "2"]);
-  assert.deepEqual(groupAll(mrs.filter((m) => m.iid !== "2")).map((g) => g.id), ["created"]);
   assert.equal(mrs[0].authorAvatar, "/uploads/-/system/user/avatar/1/avatar.png");
   assert.equal(mrs[1].authorAvatar, null);
   assert.match(buildQuery({ scope: "all" }), /author \{ username name avatarUrl \}/);
 });
 
-test("approved merge requests go last in their group, in conflict or not", () => {
-  const bob = { author: { username: "bob", name: "Bob" } };
-  const { mrs } = fromResponse({ data: { currentUser: {
-    username: "me",
-    authored: { nodes: [node(1), node(2, { approved: true }), node(3), node(0, { approved: true, conflicts: true })] },
-    reviews: { nodes: [node(4, { ...bob, approvedBy: { nodes: [{ username: "me" }] } }), node(5, bob)] },
-  } } });
-  assert.equal(mrs.find((m) => m.iid === "4").approved, true, "approved by me counts, GitLab's rules aside");
-  assert.deepEqual(groupAll(mrs).map((g) => g.mrs.map((m) => m.iid)), [["3", "1", "2", "0"], ["5", "4"]], "0: approved, last despite its conflict");
-  assert.deepEqual(inView(mrs, "created").map((m) => m.iid), ["3", "1", "2", "0"]);
-  assert.deepEqual(inView(mrs, "assigned").map((m) => m.iid), ["5", "4"]);
-  assert.deepEqual(inView(mrs.filter((m) => m.roles.includes("author")), "assigned"), []);
-  assert.match(buildQuery({ scope: "all" }), /approved approvedBy/);
-});
-
-test("your turn: feedback on yours, asked again on theirs; first, oldest first, unless approved", () => {
-  const rev = (username, reviewState) => ({ reviewers: { nodes: [{ username, mergeRequestInteraction: { reviewState } }] } });
+test("again: you reviewed it and are asked once more", () => {
+  const rev = (reviewState) => ({ author: { username: "bob" }, reviewers: { nodes: [{ username: "me", mergeRequestInteraction: { reviewState } }] } });
   const asked = { notes: { nodes: [{ author: { username: "me" }, systemNoteMetadata: { action: "requested_changes" } }] } };
   const commented = { notes: { nodes: [{ reviewId: "gid://gitlab/Review/1", author: { username: "me" }, systemNoteMetadata: null }] } };
-  const bob = { author: { username: "bob", name: "Bob" } };
   const { mrs } = fromResponse({ data: { currentUser: {
     username: "me",
-    authored: { nodes: [node(1, rev("bob", "REQUESTED_CHANGES")), node(2, rev("bob", "UNREVIEWED")), node(6, rev("bob", "REVIEWED")), node(7, { approved: true, ...rev("bob", "REVIEWED") })] },
-    assigned: { nodes: [node(3, { ...bob, ...rev("me", "UNREVIEWED") })] },
-    reviews: { nodes: [node(3, { ...bob, ...rev("me", "UNREVIEWED"), ...asked }), node(4, { ...bob, ...rev("me", "REQUESTED_CHANGES"), ...asked }), node(5, { ...bob, ...rev("me", "UNREVIEWED") }),
-      node(8, { ...bob, ...rev("me", "UNREVIEWED"), ...commented }), node(9, { ...bob, ...rev("me", "UNREVIEWED"), ...asked, approvedBy: { nodes: [{ username: "me" }] } })] },
+    assigned: { nodes: [node(3, rev("UNREVIEWED"))] },
+    reviews: { nodes: [node(3, { ...rev("UNREVIEWED"), ...asked }), node(4, { ...rev("REQUESTED_CHANGES"), ...asked }), node(5, rev("UNREVIEWED")), node(8, { ...rev("UNREVIEWED"), ...commented })] },
   } } });
-  assert.deepEqual(mrs.filter((m) => m.yourTurn).map((m) => m.iid).sort(), ["1", "3", "6", "8"], "4 still waits on bob, 5 never reviewed, 7 and 9 approved; 3 came first without notes");
-  assert.deepEqual(groupAll(mrs).map((g) => g.mrs.map((m) => m.iid)), [["1", "6", "2", "7"], ["3", "8", "5", "4", "9"]]);
+  assert.deepEqual(mrs.filter((m) => m.again).map((m) => m.iid).sort(), ["3", "8"], "4 still waits on bob, 5 never reviewed; 3 came first without notes");
   const q = buildQuery({ scope: "all", includeReviewRequests: true });
   assert.equal(q.match(/notes\(/g).length, 1);
   assert.ok(q.indexOf("notes(") > q.indexOf("reviews:"), "notes only on the review requests");
 });
 
-test("a failed pipeline goes first, before your turns, oldest first, approved or not", () => {
-  const failed = { headPipeline: { status: "FAILED" } };
-  const asked = { reviewers: { nodes: [{ username: "bob", mergeRequestInteraction: { reviewState: "REQUESTED_CHANGES" } }] } };
-  const { mrs } = fromResponse({ data: { currentUser: {
-    username: "me",
-    authored: { nodes: [node(1), node(2, failed), node(3, { approved: true, ...failed }), node(4, { approved: true }), node(5, asked)] },
-  } } });
-  assert.deepEqual(groupAll(mrs)[0].mrs.map((m) => m.iid), ["2", "3", "5", "1", "4"]);
+test("the merge facts come from a second answer, and may be missing", () => {
+  const list = { data: { currentUser: { username: "me", authored: { nodes: [node(1), node(2)] } } } };
+  const facts = { data: { currentUser: { username: "me", authored: { nodes: [{ iid: "1", project: { fullPath: "g/p" }, detailedMergeStatus: "MERGEABLE", resolvableDiscussionsCount: 3, resolvedDiscussionsCount: 1, mergeTrainIndex: 0 }] } } } };
+  const [two, one] = fromResponse(list, facts).mrs;
+  assert.deepEqual([one.mergeStatus, one.openThreads, one.train], ["MERGEABLE", 2, 0]);
+  assert.deepEqual([two.mergeStatus, two.openThreads, two.train], [null, 0, null]);
+  assert.equal(fromResponse(list).mrs[0].mergeStatus, null);
+  const cfg = { scope: "project", includeReviewRequests: true };
+  assert.match(buildFactsQuery(cfg), /projectPath: \$projectPath\) \{ nodes \{ iid project \{ fullPath \} detailedMergeStatus /);
+  const gone = missingFields({ code: 1, stdout: `{"errors":[{"message":"Field 'mergeTrainIndex' doesn't exist on type 'MergeRequest'"}]}` });
+  assert.deepEqual(gone, ["mergeTrainIndex"]);
+  assert.doesNotMatch(buildFactsQuery(cfg, new Set(gone)), /mergeTrainIndex/);
+  assert.deepEqual(missingFields({ code: 1, stderr: "401" }), []);
 });
 
 test("fromResponse surfaces GraphQL errors and missing user", () => {
@@ -122,17 +105,18 @@ test("filterMrs: drafts and labels", () => {
   assert.deepEqual(ids({ excludeLabels: ["wip"] }), [1, 2, 4]);
 });
 
-test("displayTitle drops the draft marker of drafts only", () => {
-  assert.equal(displayTitle({ draft: true, title: "Draft: Rework cache" }), "Rework cache");
-  assert.equal(displayTitle({ draft: true, title: "[Draft] x" }), "x");
-  assert.equal(displayTitle({ draft: true, title: "(draft) y" }), "y");
-  assert.equal(displayTitle({ draft: true, title: "WIP: z" }), "z");
-  assert.equal(displayTitle({ draft: true, title: "Draft:" }), "Draft:");
-  assert.equal(displayTitle({ draft: false, title: "Draft: kept" }), "Draft: kept");
-  assert.equal(displayTitle({ draft: true, title: "Drafting docs" }), "Drafting docs");
+test("parseTitle: draft marker, ticket, type and scope", () => {
+  const p = (title, draft = false) => Object.values(parseTitle({ title, draft }));
+  assert.deepEqual(p("Draft: LSV4-90 | feat: [tech] add x", true), ["LSV4-90", "tech", "add x"]);
+  assert.deepEqual(p("SO-1 fix(api)!: y"), ["SO-1", "", "y"]);
+  for (const t of ["[Draft] x", "(draft) x", "WIP: x"]) assert.deepEqual(p(t, true), ["", "", "x"]);
+  assert.deepEqual(p("Draft: kept"), ["", "", "Draft: kept"]);
+  assert.deepEqual(p("Draft:", true), ["", "", "Draft:"], "never empty");
+  assert.deepEqual(p("Drafting docs", true), ["", "", "Drafting docs"]);
+  assert.deepEqual(p("ABC-12"), ["", "", "ABC-12"]);
 });
 
-test("glabError, ago, pipelineInfo", () => {
+test("glabError, ago", () => {
   assert.match(glabError({ code: 1, stderr: "glab: 401 Unauthorized" }), /glab auth login`/);
   assert.equal(glabError({ code: 1, stderr: "401" }, "git.corp.io"), "glab is not logged in to git.corp.io: run `glab auth login --hostname git.corp.io`");
   // glab missing: actions.js's own sentence, though it mentions `glab auth login`.
@@ -144,7 +128,4 @@ test("glabError, ago, pipelineInfo", () => {
   assert.equal(ago("2026-12-16T09:00:00Z", now), "3h");
   assert.equal(ago("2026-12-10T12:00:00Z", now), "6d");
   assert.equal(ago(null, now), "");
-  assert.deepEqual(pipelineInfo("failed"), ["Pipeline failed", "bad"]);
-  assert.equal(pipelineInfo(null), null);
-  assert.equal(pipelineInfo("odd_state")[1], "off");
 });

@@ -1,4 +1,4 @@
-import { div, svg, PathBuilder, Background } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { ICON } from "./store.js";
@@ -14,13 +14,22 @@ export const hex = (c, fallback) => (HEX.test(String(c ?? "")) ? c : fallback);
 /** @returns {`#${string}` | null} */
 export const tint = (c, a) => (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(String(c ?? "")) ? `#${c.slice(1, 7)}${a}` : null);
 
-const RECT = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
-// Diagonal hatching over the parent's box (a relative() parent, this its first child): .bg() takes a color only.
-export const hatch = (color, width = 3, interval = 10) => div().absolute().top(0).left(0).size_full()
-  .child(globalThis.window.paint_path(RECT, Background.pattern_slash(color, width, interval)).absolute().top(0).left(0).size_full());
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const SIX = /^#[0-9a-f]{6}/i;
 
 export function toneColor(t, tone) {
-  return { ok: t.ansi2, bad: t.ansi1, busy: t.ansi4, wait: t.ansi3, manual: t.ansi5, off: t.dim }[tone] ?? t.dim;
+  return { ok: t.ansi2, bad: t.ansi1, busy: t.ansi4, warn: t.ansi3, manual: t.ansi5 }[tone] ?? t.muted;
+}
+
+// A tone for text and icons. A light theme's green, yellow and pink are too pale to read: they keep
+// `share` of their color, the rest comes from the text color.
+export function ink(t, tone, share = 0.5) {
+  const c = toneColor(t, tone);
+  if (tone === "off" || ![c, t.background, t.foreground].every((x) => SIX.test(String(x ?? "")))) return c;
+  const [r, g, b] = rgb(t.background);
+  if (0.299 * r + 0.587 * g + 0.114 * b < 128) return c;
+  const fg = rgb(t.foreground);
+  return `#${rgb(c).map((v, i) => Math.round(v * share + fg[i] * (1 - share)).toString(16).padStart(2, "0")).join("")}`;
 }
 
 export function button(t, id, label, icon, onClick, opts = {}) {
@@ -67,9 +76,4 @@ export function toggle(t, id, on, flip) {
     .when(on, (el) => el.justify_end())
     .on_click((_e, cx) => flip(cx))
     .child(div().size(12).rounded(6).bg(on ? t.solid_foreground ?? t.background : t.muted));
-}
-
-export function label(t, text, color) {
-  return div().flex_none().px(5).h(16).flex().items_center().rounded(4).text_size(10.5)
-    .bg(hex(color?.bg, t.raised)).text_color(hex(color?.fg, t.foreground)).child(text);
 }

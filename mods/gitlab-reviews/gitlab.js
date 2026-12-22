@@ -28,7 +28,7 @@ const MR_FIELDS = `
   author { username name avatarUrl }
   labels { nodes { title color textColor } }
   headPipeline { status }
-  approved approvedBy { nodes { username } }
+  approvedBy { nodes { username } }
   reviewers { nodes { username mergeRequestInteraction { reviewState } } }
   userPermissions { canApprove createNote }`;
 
@@ -36,18 +36,30 @@ const MR_FIELDS = `
 const MY_REVIEW_NOTES = `
   notes(last: 50) { nodes { reviewId author { username } systemNoteMetadata { action } } }`;
 
-export function buildQuery({ scope, includeReviewRequests }) {
+// Asked in a second query: with MR_FIELDS they go over GitLab's complexity limit (250), and an
+// instance without one of them (an older GitLab, the Community Edition) refuses the whole query.
+const FACTS = ["detailedMergeStatus", "approvalsRequired", "approvalsLeft", "resolvableDiscussionsCount", "resolvedDiscussionsCount",
+  "autoMergeEnabled", "mergeTrainIndex", "rebaseInProgress", "mergeError", "mergeAfter"];
+
+function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "") {
   const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
-  const list = (alias, field, more = "") => `${alias}: ${field}(${args}) { nodes { ${MR_FIELDS}${more} } }`;
+  const list = (alias, field, more = "") => `${alias}: ${field}(${args}) { nodes { ${fields}${more} } }`;
   return `query${scope === "project" ? "($projectPath: String!)" : ""} {
   currentUser {
     username
     ${list("authored", "authoredMergeRequests")}
     ${list("assigned", "assignedMergeRequests")}
-    ${includeReviewRequests ? list("reviews", "reviewRequestedMergeRequests", MY_REVIEW_NOTES) : ""}
+    ${includeReviewRequests ? list("reviews", "reviewRequestedMergeRequests", reviewFields) : ""}
   }
 }`;
 }
+
+export const buildQuery = (cfg) => listsQuery(cfg, MR_FIELDS, MY_REVIEW_NOTES);
+// skip: the fields this instance does not have (missingFields).
+export const buildFactsQuery = (cfg, skip = new Set()) => listsQuery(cfg, `iid project { fullPath } ${FACTS.filter((f) => !skip.has(f)).join(" ")}`);
+
+// The facts GitLab said it does not know, from its answer to buildFactsQuery.
+export const missingFields = (r) => FACTS.filter((f) => `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.includes(`Field '${f}' doesn't exist`));
 
 // argv for `glab api graphql`: every -f field other than query is a GraphQL variable.
 export function graphqlArgs(host, query, vars = {}) {
@@ -73,19 +85,19 @@ export function noteArgs(host, mr, body) {
   return a;
 }
 
-// Yours: a reviewer requested changes or commented. Theirs: you did, and they ask you to review again.
-function yourTurn(n, me) {
-  const reviewers = n.reviewers?.nodes ?? [], state = (r) => r.mergeRequestInteraction?.reviewState;
-  if (n.author?.username === me) return reviewers.some((r) => ["REQUESTED_CHANGES", "REVIEWED"].includes(state(r)));
-  const askedAgain = reviewers.some((r) => r.username === me && state(r) === "UNREVIEWED"); // a new review request resets yours
-  return askedAgain && (n.notes?.nodes ?? []).some((x) => x.author?.username === me && (x.reviewId || x.systemNoteMetadata?.action === "requested_changes"));
+// You reviewed it and its author asks again: a new review request resets your state.
+function askedAgain(n, me) {
+  return (n.reviewers?.nodes ?? []).some((r) => r.username === me && r.mergeRequestInteraction?.reviewState === "UNREVIEWED")
+    && (n.notes?.nodes ?? []).some((x) => x.author?.username === me && (x.reviewId || x.systemNoteMetadata?.action === "requested_changes"));
 }
+
+const keyOf = (n) => `${n.project?.fullPath ?? "?"}!${n.iid}`;
 
 // One GraphQL node → a row. role: "author" | "assignee" | "reviewer".
 export function normalizeMr(n, role, me) {
-  const approvedBy = (n.approvedBy?.nodes ?? []).map((u) => u.username), approvedByMe = Boolean(me) && approvedBy.includes(me);
+  const approvedBy = (n.approvedBy?.nodes ?? []).map((u) => u.username);
   return {
-    key: `${n.project?.fullPath ?? "?"}!${n.iid}`,
+    key: keyOf(n),
     iid: String(n.iid),
     title: String(n.title ?? ""),
     url: n.webUrl ?? "",
@@ -103,25 +115,36 @@ export function normalizeMr(n, role, me) {
     labels: (n.labels?.nodes ?? []).map((l) => ({ title: l.title, color: l.color ?? null, textColor: l.textColor ?? null })),
     pipeline: n.headPipeline?.status ? String(n.headPipeline.status).toLowerCase() : null,
     approvedBy,
-    approvedByMe,
-    approved: Boolean(n.approved) || approvedByMe, // GitLab's required approvals are in, or it no longer waits on you
-    yourTurn: !(n.approved || approvedByMe) && yourTurn(n, me),
+    approvedByMe: Boolean(me) && approvedBy.includes(me),
+    reviewers: (n.reviewers?.nodes ?? []).map((r) => ({ username: r.username, state: r.mergeRequestInteraction?.reviewState ?? "UNREVIEWED" })),
+    again: askedAgain(n, me),
+    mergeStatus: n.detailedMergeStatus ?? null, // null: the facts are missing (FACTS)
+    mergeError: n.mergeError || null,
+    mergeAfter: n.mergeAfter ?? null,
+    autoMerge: Boolean(n.autoMergeEnabled),
+    rebasing: Boolean(n.rebaseInProgress),
+    train: n.mergeTrainIndex ?? null,
+    approvalsRequired: n.approvalsRequired ?? 0,
+    approvalsLeft: n.approvalsLeft ?? 0,
+    openThreads: Math.max(0, (n.resolvableDiscussionsCount ?? 0) - (n.resolvedDiscussionsCount ?? 0)),
     canApprove: Boolean(n.userPermissions?.canApprove),
     canComment: Boolean(n.userPermissions?.createNote),
     roles: [role],
   };
 }
 
-export function fromResponse(json) {
+// facts: the answer to buildFactsQuery, or null when it failed.
+export function fromResponse(json, facts = null) {
   if (json?.errors?.length) throw new Error(json.errors.map((e) => e.message).join("; "));
   const u = json?.data?.currentUser;
   if (!u) throw new Error("GitLab did not say who you are: is glab logged in to this instance? (glab auth status)");
   const me = u.username ?? "";
+  const more = new Map(Object.values(facts?.data?.currentUser ?? {}).flatMap((l) => l?.nodes ?? []).map((n) => [keyOf(n), n]));
   const byKey = new Map();
   const add = (list, role) => {
     for (const n of list?.nodes ?? []) {
-      const r = normalizeMr(n, role, me), had = byKey.get(r.key);
-      if (had) { if (!had.roles.includes(role)) had.roles.push(role); had.yourTurn ||= r.yourTurn; } else byKey.set(r.key, r); // notes come with reviews only
+      const r = normalizeMr({ ...n, ...more.get(keyOf(n)) }, role, me), had = byKey.get(r.key);
+      if (had) { if (!had.roles.includes(role)) had.roles.push(role); had.again ||= r.again; } else byKey.set(r.key, r); // notes come with reviews only
     }
   };
   add(u.authored, "author");
@@ -131,9 +154,21 @@ export function fromResponse(json) {
   return { user: me, mrs };
 }
 
-// A draft's title without the marker GitLab puts in it ("Draft: ", "[Draft]", "(Draft)", "WIP: "):
-// the row shows a Draft badge instead.
-export const displayTitle = (m) => (m.draft ? m.title.replace(/^\s*(?:\[(?:draft|wip)\]|\((?:draft|wip)\)|(?:draft|wip)\s*:)\s*/i, "") || m.title : m.title);
+// "Draft: ABC-12 | feat: [api] add x" → { ticket: "ABC-12", scope: "api", text: "add x" }: the row
+// shows the ticket beside the number, and the status already says Draft.
+export function parseTitle(m) {
+  let rest = m.title;
+  const take = (re) => {
+    const x = re.exec(rest);
+    if (!x || x[0].length >= rest.length) return "";
+    rest = rest.slice(x[0].length);
+    return x[1] ?? "";
+  };
+  if (m.draft) take(/^\s*(?:\[(?:draft|wip)\]|\((?:draft|wip)\)|(?:draft|wip)\s*:)\s*/i);
+  const ticket = take(/^([A-Z][A-Z0-9]*-\d+)\s*[|:–-]?\s*/);
+  take(/^[a-z]+(?:\([^)]*\))?!?:\s+/);
+  return { ticket, scope: take(/^\[([^\]]+)\]\s*/), text: rest };
+}
 
 const lower = (s) => String(s).toLowerCase();
 
@@ -148,26 +183,8 @@ export function filterMrs(mrs, cfg) {
   });
 }
 
-// ponytail: oldest first by last update, not by when it became your turn (notes would tell).
-const oldestFirst = (a, b) => String(a.updatedAt ?? "").localeCompare(String(b.updatedAt ?? ""));
-// 0 failed pipeline (approved or not), 1 your turn, 2 the rest, 3 approved.
-const rank = (m) => [m.pipeline === "failed", m.yourTurn, !m.approved, true].indexOf(true);
-const ordered = (mrs) => [...mrs].sort((a, b) => rank(a) - rank(b) || (rank(a) < 2 ? oldestFirst(a, b) : 0));
-
-// The All view's groups, in order: what you created (assigned to yourself or not), then what
-// others created and waits on you (assigned or review requested), each with its failed pipelines
-// then your turns first, oldest first, and its approved ones last. Empty groups are left out. The Created and Assigned
-// views are these groups.
-export function groupAll(mrs) {
-  const created = ordered(mrs.filter((m) => m.roles.includes("author")));
-  const assigned = ordered(mrs.filter((m) => !m.roles.includes("author")));
-  return [{ id: "created", label: "Created", mrs: created }, { id: "assigned", label: "Assigned", mrs: assigned }].filter((g) => g.mrs.length);
-}
-
-export function inView(mrs, view) {
-  const groups = groupAll(mrs);
-  return view === "all" ? groups.flatMap((g) => g.mrs) : groups.find((g) => g.id === view)?.mrs ?? [];
-}
+// Created: yours, self-assigned or not. Assigned: what others created and waits on you.
+export const inView = (mrs, view) => mrs.filter((m) => view === "all" || (view === "created") === m.roles.includes("author"));
 
 export const counts = (mrs) => Object.fromEntries(VIEWS.map(([v]) => [v, inView(mrs, v).length]));
 
@@ -196,21 +213,3 @@ export function ago(iso, now = Date.now()) {
   if (s < 86400 * 365) return `${Math.floor(s / (86400 * 30))}mo`;
   return `${Math.floor(s / (86400 * 365))}y`;
 }
-
-// GitLab's PipelineStatusEnum (lowercased) → [label, tone]. tone picks a theme color.
-const PIPELINE = {
-  success: ["Pipeline passed", "ok"],
-  failed: ["Pipeline failed", "bad"],
-  running: ["Pipeline running", "busy"],
-  pending: ["Pipeline pending", "wait"],
-  created: ["Pipeline created", "wait"],
-  preparing: ["Pipeline preparing", "wait"],
-  waiting_for_resource: ["Pipeline waiting for a resource", "wait"],
-  waiting_for_callback: ["Pipeline waiting for a callback", "wait"],
-  scheduled: ["Pipeline scheduled", "wait"],
-  manual: ["Pipeline waiting for a manual action", "manual"],
-  canceled: ["Pipeline canceled", "off"],
-  canceling: ["Pipeline canceling", "off"],
-  skipped: ["Pipeline skipped", "off"],
-};
-export const pipelineInfo = (status) => (status ? PIPELINE[status] ?? [`Pipeline ${status.replace(/_/g, " ")}`, "off"] : null);

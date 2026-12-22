@@ -4,6 +4,12 @@ All notable changes to this mod. A release's notes are its section below, taken 
 commit by `scripts/release-notes.mjs`: write the section, then tag. Each entry is a commit's title
 with its linked short hash, under Features, Fixes or Maintenance.
 
+## [Unreleased]
+
+### Features
+
+- feat(gitlab-reviews): two-line rows with a status in a word, grouped by whose turn it is, with a status filter and a choice of status color (bar, background or both)
+
 ## [0.2.0] - 2026-12-22
 
 ### Features

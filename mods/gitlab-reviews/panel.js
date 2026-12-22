@@ -3,7 +3,8 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { NAME, ICON, KEY, readConfigText, knownHosts } from "./store.js";
 import { parseConfig } from "./config.js";
-import { VIEWS, displayTitle, groupAll, buildQuery, graphqlArgs, fromResponse, filterMrs, inView, counts, glabError, ago, pipelineInfo } from "./gitlab.js";
+import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "./gitlab.js";
+import { groupAll, pipelineFact, plural } from "./status.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
 import { glab, openUrl, setApproval, runCustom, toast, message } from "./actions.js";
@@ -13,7 +14,7 @@ import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./
 import { absoluteAvatar, initials } from "./avatar.js";
 import { AvatarCache } from "./avatar-cache.js";
 import { Probe } from "./probe.js";
-import { iconButton, segmented, toneColor, label, colors, tint, hatch } from "./ui.js";
+import { iconButton, segmented, toneColor, ink, colors, tint, hex } from "./ui.js";
 
 const KEEP = 20; // contexts whose last answer stays in memory
 const AV = 18; // px, an author's avatar
@@ -68,6 +69,8 @@ export class Panel {
     this.loading = false; this.selected = null; this.busy = new Map(); this.armed = null; this.armTimer = null;
     this.resolveSeq = 0; this.fetchSeq = 0; this.nextAt = 0; this.shown = [];
     this.forceNext = false; // resolve and fetch at the next tick on screen (new settings, start)
+    this.skip = new Map(); // holdKey → the facts this instance does not have (gitlab.js FACTS)
+    this.filtering = false; this.picked = new Set(); // the status filter: open, and the words kept
     this.held = new Map(); // holdKey → { until, level }: no request before `until`, after a 429
     this.refreshing = false; // a manual refresh is reading the settings
     this.avatars = new AvatarCache(); // rows ask while drawing; tick() downloads
@@ -214,11 +217,13 @@ export class Panel {
     this.nextAt = Date.now() + cfg.refreshSeconds * 1000;
     cx.spawn(async (cx) => {
       const vars = cfg.scope === "project" ? { projectPath: ctx.path } : {};
-      const r = await glab(cfg, graphqlArgs(ctx.host, buildQuery(cfg), vars), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
+      const ask = (query) => glab(cfg, graphqlArgs(ctx.host, query, vars), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
+      const [r, facts] = await Promise.all([ask(buildQuery(cfg)), this.askFacts(cfg, ctx, ask)]);
       let wait = 0;
-      if (isRateLimited(r)) wait = this.hold(ctx, cfg, r);
+      const limited = [r, facts].find((x) => isRateLimited(x));
+      if (limited) wait = this.hold(ctx, cfg, limited);
       else this.held.delete(holdKey(ctx));
-      const entry = this.entryOf(r, this.cache.get(key) ?? {}, cfg, ctx, wait);
+      const entry = this.entryOf(r, facts, this.cache.get(key) ?? {}, cfg, ctx, wait);
       this.cache.delete(key); this.cache.set(key, entry);
       while (this.cache.size > KEEP) this.cache.delete(this.cache.keys().next().value);
       if (s === this.fetchSeq) { this.loading = false; this.nextAt = Date.now() + (wait || cfg.refreshSeconds) * 1000; }
@@ -226,14 +231,25 @@ export class Panel {
     });
   }
 
-  // glab's answer → a cache entry. A failure keeps the last list, with the error beside it.
+  // The merge facts, asked again without the fields the instance does not have.
+  async askFacts(cfg, ctx, ask) {
+    const k = holdKey(ctx), skip = this.skip.get(k) ?? new Set();
+    const r = await ask(buildFactsQuery(cfg, skip)), missing = r.code === 0 ? [] : missingFields(r);
+    if (!missing.length) return r;
+    this.skip.set(k, new Set([...skip, ...missing]));
+    return ask(buildFactsQuery(cfg, this.skip.get(k)));
+  }
+
+  // glab's answers → a cache entry. A failure keeps the last list, with the error beside it;
+  // without the facts the list still shows, its statuses told from what is known.
   // wait: seconds of rate-limit pause (0: none).
-  entryOf(r, old, cfg, ctx, wait) {
+  entryOf(r, facts, old, cfg, ctx, wait) {
     const at = Date.now();
     if (wait) return { ...old, error: pausedText(wait, at), at };
     if (r.code === 0) {
       try {
-        const entry = { ...fromResponse(JSON.parse(r.stdout)), error: null, at };
+        const known = facts.code === 0;
+        const entry = { ...fromResponse(JSON.parse(r.stdout), known ? JSON.parse(facts.stdout) : null), error: known ? null : `Statuses are incomplete: ${glabError(facts, ctx.host)}`, at };
         this.confirm(cfg, ctx);
         return entry;
       } catch (e) { return { ...old, error: message(e), at }; }
@@ -329,6 +345,8 @@ export class Panel {
       .child(image(ICON("gitlab-color")).size(16).flex_none())
       .child(segmented(t, "glr-view", VIEWS.map(([id, lbl]) => [id, lbl, n ? n[id] : null]), this.view, (id, cx) => { this.setView(id); this.scroll.scroll_to_item(0); cx.notify(); }))
       .child(div().flex_1())
+      .child(iconButton(t, "glr-filter", "filter", this.picked.size ? `Only: ${[...this.picked].join(", ")}` : "Filter by status",
+        (_e, cx) => { this.filtering = !this.filtering; if (!this.filtering) this.picked.clear(); cx.notify(); }, { active: this.filtering }))
       .child(iconButton(t, "glr-refresh", "refresh", "Refresh (r)", (_e, cx) => this.refresh(cx), { spin: this.loading }))
       .child(iconButton(t, "glr-settings", "settings", "Settings", () => this.openSettings()));
   }
@@ -353,11 +371,22 @@ export class Panel {
       .when(Boolean(hint), (el) => el.child(div().text_size(11.5).child(hint)));
   }
 
-  pipelineDot(t, m) {
-    const p = pipelineInfo(m.pipeline);
-    if (!p) return div().id(`glr-p-${m.key}`).size(8).flex_none().rounded(4).border_1().border_color(t.border).tooltip("No pipeline");
-    const dot = div().id(`glr-p-${m.key}`).size(8).flex_none().rounded(4).bg(toneColor(t, p[1])).tooltip(p[0]);
-    return p[1] === "busy" ? dot.loop("opacity", { from: 0.35, to: 1, period: 1200 }) : dot;
+  // A small icon with a tooltip, and a count beside it.
+  fact(t, id, icon, tone, tip, count = null) {
+    const s = svg(ICON(icon)).size(12).flex_none().text_color(ink(t, tone));
+    return h_flex().id(id).flex_none().gap(3).items_center().tooltip(tip)
+      .child(icon === "loader" ? s.spin(1200) : s)
+      .when(count !== null, (el) => el.child(String(count)));
+  }
+
+  facts(t, m) {
+    const p = pipelineFact(m.pipeline), n = m.approvedBy.length, need = m.approvalsRequired;
+    const by = n ? `Approved by ${m.approvedBy.map((u) => `@${u}`).join(", ")}` : "Not approved yet";
+    const talk = [plural(m.notes, "comment"), m.openThreads && plural(m.openThreads, "open thread")].filter(Boolean).join(", ");
+    return h_flex().flex_none().gap(8).items_center()
+      .child(this.fact(t, `glr-p-${m.key}`, p.icon, p.tone, p.tip))
+      .when(need > 0 || n > 0, (el) => el.child(this.fact(t, `glr-ok-${m.key}`, "person", m.approvalsLeft || !n ? "off" : "ok", need ? `${by} (${plural(need, "approval")} required)` : by, need ? `${n}/${need}` : n)))
+      .when(m.notes > 0 || m.openThreads > 0, (el) => el.child(this.fact(t, `glr-n-${m.key}`, "comment", m.openThreads ? "warn" : "off", talk, m.notes)));
   }
 
   actions(t, m) {
@@ -370,7 +399,7 @@ export class Panel {
     const armed = this.armed === m.key, approve = armed
       ? b("approve", "check", `Click again to approve !${m.iid}`, { armed: t.ansi3 })
       : b("approve", "check", "Approve this merge request");
-    return h_flex().flex_wrap().justify_evenly().gap(2).pt(6)
+    return h_flex().flex_wrap().justify_between().gap(2).pt(2).ml(-6)
       .child(b("open", "external", "Open in the browser (Enter)"))
       .child(b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) }))
       .when(m.canApprove || m.approvedByMe, (el) => el.child(m.approvedByMe
@@ -386,60 +415,84 @@ export class Panel {
     const path = url ? this.avatars.path(url) : null;
     const who = m.authorName && m.authorName !== m.author ? `${m.authorName} (@${m.author})` : `@${m.author}`;
     const box = div().id(`glr-av-${m.key}`).size(AV).flex_none().rounded_full().tooltip(`Created by ${who}`);
-    if (path) return box.child(image(path).size(AV).rounded_full());
-    return box.flex().items_center().justify_center().bg(t.raised).text_size(8.5).text_color(t.muted).child(initials(m.authorName, m.author));
+    const mine = this.view === "all" && m.roles.includes("author"); // All mixes yours with the others'
+    if (path) return box.when(mine, (el) => el.border_2().border_color(t.accent)).child(image(path).size(mine ? AV - 4 : AV).rounded_full());
+    return box.flex().items_center().justify_center().bg(mine ? t.accent : t.raised).text_size(8.5).text_color(mine ? t.background : t.muted).child(initials(m.authorName, m.author));
   }
 
   heading(t, g) {
-    return h_flex().px(8).pt(g.first ? 2 : 10).pb(2).gap(6).items_center().text_size(11).text_color(t.dim)
-      .child(div().flex_none().child(g.label))
-      .child(div().flex_none().child(String(g.mrs.length)))
+    return h_flex().px(8).pt(g.first ? 4 : 10).pb(3).gap(6).items_center().text_size(11.5).text_color(t.muted)
+      .child(div().flex_none().when(g.id === "you", (el) => el.text_color(t.foreground).font_semibold()).child(g.label))
+      .child(div().flex_none().child(String(g.items.length)))
       .child(div().flex_1().h(1).bg(t.border));
   }
 
   // One child of the list per merge request (scroll_to_item counts children): a group's
   // heading goes inside its first row's child.
-  item(t, m, me, group) {
-    const row = this.row(t, m, me);
+  item(t, x, group) {
+    const row = this.row(t, x);
     return group ? v_flex().child(this.heading(t, group)).child(row) : row;
   }
 
-  row(t, m, me) {
-    const sel = this.selected === m.key;
-    const roles = m.roles.filter((r) => r !== "author").map((r) => (r === "reviewer" ? "review" : "assigned"));
-    const failed = m.pipeline === "failed", faded = m.approved && !sel && !failed; // selected, it reads as usual: its actions stay clear
-    const tone = (failed && tint(t.ansi1, "17")) || (m.yourTurn && tint(t.ansi3, "17")) || (faded && tint(t.ansi2, "26")) || (m.conflicts && tint(t.ansi1, "03")), lines = m.conflicts && tint(t.ansi1, faded ? "26" : "17"); // 26: about 17 once faded
-    return h_flex().id(`glr-${m.key}`).flex_none().items_start().px(8).py(6).gap(8).rounded(7).cursor_pointer()
-      .when(Boolean(lines), (el) => el.relative().overflow_hidden().child(hatch(lines))) // a conflict shows even selected
-      .when(failed || m.conflicts || m.yourTurn, (el) => el.tooltip([failed && "Pipeline failed", m.conflicts && "Has conflicts", m.yourTurn && "Your turn"].filter(Boolean).join(" · ")))
-      .when(sel, (el) => el.bg(t.selected)).when(!sel, (el) => el.hover((s) => s.bg(t.hover)))
-      .when(faded, (el) => el.opacity(0.6)).when(!sel && Boolean(tone), (el) => (tone ? el.bg(tone) : el))
+  // Two lines: what it is, then where it stands. The mark (a bar, the background or both: a
+  // setting) carries the status color, the second line says it in a word.
+  row(t, { m, r }) {
+    const sel = this.selected === m.key, tone = r.primary.tone, mark = this.cfg?.statusMark ?? "bar";
+    const color = tone === "off" ? t.border : toneColor(t, tone), bar = mark !== "fill";
+    const fill = (a) => (mark !== "bar" && tone !== "off" ? tint(color, a) : null);
+    const bg = sel ? fill("29") ?? t.selected : fill("1c"), over = fill("29") ?? t.hover;
+    return h_flex().id(`glr-${m.key}`).flex_none().items_stretch().rounded(5).overflow_hidden().cursor_pointer()
+      .when(Boolean(bg), (el) => el.bg(bg)).when(!sel, (el) => el.hover((s) => s.bg(over)))
       .on_click((_e, cx) => { this.selected = sel ? null : m.key; this.handle.focus(); cx.notify(); })
-      .child(this.avatar(t, m))
-      .child(this.rowBody(t, m, me, roles, sel));
+      .child(div().flex_none().w(3).when(bar, (el) => el.bg(color)))
+      .child(h_flex().flex_1().min_w(0).items_start().py(5).pl(7).pr(8).gap(8)
+        .child(this.avatar(t, m))
+        .child(this.rowBody(t, m, r, sel)));
   }
 
-  rowBody(t, m, me, roles, sel) {
-    return v_flex().flex_1().min_w(0).gap(3)
-      .child(h_flex().gap(6).items_center()
-        .child(this.pipelineDot(t, m))
-        .child(div().flex_none().text_size(12).text_color(t.muted).child(`!${m.iid}`))
-        .when(m.draft, (el) => el.child(label(t, "Draft")))
-        .child(div().flex_1().min_w(0).truncate().text_color(m.draft ? t.muted : t.foreground).child(displayTitle(m)))
-        .child(div().flex_none().text_size(11).text_color(t.dim).child(ago(m.updatedAt))))
-      .child(h_flex().gap(6).items_center().text_size(11.5).text_color(t.dim)
-        .child(svg(ICON("branch")).size(11).flex_none())
-        .child(div().min_w(0).truncate().child(`${m.branch} → ${m.target}`))
-        .child(div().flex_1())
-        .when(this.cfg?.scope === "all", (el) => el.child(div().flex_none().max_w(120).truncate().child(m.project.split("/").pop())))
-        .when(m.author && m.author !== me, (el) => el.child(div().flex_none().child(`@${m.author}`)))
-        .when(roles.length > 0, (el) => el.child(div().flex_none().text_color(t.muted).child(roles.join("·"))))
-        .when(m.notes > 0, (el) => el.child(h_flex().flex_none().gap(3).items_center().child(svg(ICON("comment")).size(11)).child(String(m.notes))))
-        .when(m.approvedBy.length > 0, (el) => el.child(h_flex().id(`glr-ok-${m.key}`).flex_none().gap(3).items_center().text_color(t.ansi2)
-          .tooltip(`Approved by ${m.approvedBy.map((u) => `@${u}`).join(", ")}`).child(svg(ICON("check")).size(11)).child(String(m.approvedBy.length)))))
-      .when(m.labels.length > 0, (el) => el.child(h_flex().flex_wrap().gap(4).pt(1)
-        .children(m.labels.slice(0, 8).map((l) => label(t, l.title, { bg: l.color, fg: l.textColor })))))
-      .when(sel, (el) => el.child(this.actions(t, m)));
+  rowBody(t, m, r, sel) {
+    const title = parseTitle(m), scope = title.scope ? `${title.scope} · ` : "", project = this.cfg?.scope === "all" ? m.project.split("/").pop() : "";
+    const word = r.primary.tone === "off" ? t.muted : ink(t, r.primary.tone, 0.25);
+    return v_flex().flex_1().min_w(0).gap(1)
+      .child(h_flex().gap(8).items_start().line_height("18px")
+        .child(div().flex_1().min_w(0).when(!sel, (el) => el.truncate()).child(`${scope}${title.text}`))
+        .child(div().flex_none().text_size(11).text_color(t.muted).child(ago(m.updatedAt))))
+      .child(h_flex().gap(7).items_center().text_size(11.5).line_height("16px").text_color(t.muted)
+        .child(div().id(`glr-s-${m.key}`).flex_none().text_color(word).tooltip(r.primary.why).child(r.primary.text))
+        .children(r.others.map((s) => this.fact(t, `glr-s-${s.id}-${m.key}`, s.icon, s.tone, `${s.text}: ${s.why}`)))
+        .when(this.view === "all" && !m.roles.includes("author"), (el) => el.child(div().flex_none().max_w(110).truncate().text_color(t.foreground).child(`@${m.author}`)))
+        .child(div().flex_1().min_w(0).truncate().child([`${project}!${m.iid}`, title.ticket].filter(Boolean).join(" ")))
+        .child(this.facts(t, m)))
+      .when(sel, (el) => el.child(this.more(t, m, r)));
+  }
+
+  // The selected one: its other problems in words, its branches, its labels, its actions.
+  more(t, m, r) {
+    const rest = [...new Set(r.all.slice(1).map((s) => s.text))].filter((x) => x !== r.primary.text).join(" · ");
+    return v_flex().gap(2).text_size(11.5).line_height("16px").text_color(t.muted)
+      .when(Boolean(rest), (el) => el.child(div().text_color(t.foreground).child(rest)))
+      .child(h_flex().gap(5).items_center()
+        .child(svg(ICON("branch")).size(12).flex_none())
+        .child(div().min_w(0).truncate().child(m.branch))
+        .child(div().flex_none().max_w(160).truncate().child(`→ ${m.target}`)))
+      .when(m.labels.length > 0, (el) => el.child(h_flex().flex_wrap().gap_x(10)
+        .children(m.labels.slice(0, 8).map((l, i) => h_flex().id(`glr-l-${i}-${m.key}`).gap(4).items_center().tooltip(l.title)
+          .child(div().size(6).flex_none().rounded(2).bg(hex(l.color, t.dim)))
+          .child(l.title.split("::").pop())))))
+      .child(this.actions(t, m));
+  }
+
+  // The statuses in the list, one chip each: a click keeps only the chosen ones.
+  filters(t, items) {
+    const kinds = new Map();
+    for (const { r } of items) kinds.set(r.primary.text, { s: r.primary, n: (kinds.get(r.primary.text)?.n ?? 0) + 1 });
+    return h_flex().flex_none().flex_wrap().gap(4).px(10).py(8).border_b(1).border_color(t.border).children([...kinds].map(([text, { s, n }]) => {
+      const on = this.picked.has(text);
+      return h_flex().id(`glr-f-${text}`).flex_none().h(22).px(7).gap(5).items_center().rounded(6).border_1().border_color(on ? t.accent : t.border).cursor_pointer()
+        .text_size(11.5).text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected)).when(!on, (el) => el.hover((h) => h.bg(t.hover)))
+        .on_click((_e, cx) => { if (!this.picked.delete(text)) this.picked.add(text); this.scroll.scroll_to_item(0); cx.notify(); })
+        .child(svg(ICON(s.icon)).size(12).flex_none().text_color(ink(t, s.tone))).child(`${text} ${n}`);
+    }));
   }
 
   blocked(t) {
@@ -456,13 +509,17 @@ export class Panel {
     const cfg = this.cfg, stop = this.blocked(t);
     if (stop) return stop;
     if (!entry?.mrs) return entry?.error ? this.note(t, entry.error, errorHint(entry.error)) : this.note(t, "Loading merge requests…");
-    const mine = filterMrs(entry.mrs, cfg);
-    const groups = this.view === "all" ? groupAll(mine) : [{ id: this.view, label: "", mrs: inView(mine, this.view) }];
-    const titled = groups.length > 1;
-    this.shown = groups.flatMap((g) => g.mrs); // the keys' order: as drawn
+    const every = groupAll(inView(filterMrs(entry.mrs, cfg), this.view), entry.user), all = every.flatMap((g) => g.items);
+    for (const text of this.picked) if (!all.some((x) => x.r.primary.text === text)) this.picked.delete(text); // nothing has it any more
+    const groups = this.picked.size
+      ? every.map((g) => ({ ...g, items: g.items.filter((x) => this.picked.has(x.r.primary.text)) })).filter((g) => g.items.length)
+      : every;
+    this.shown = groups.flatMap((g) => g.items.map((x) => x.m)); // the keys' order: as drawn
     if (!this.shown.length) return this.note(t, EMPTY[this.view]);
-    const items = groups.flatMap((g, gi) => g.mrs.map((m, i) => this.item(t, m, entry.user, titled && i === 0 ? { ...g, first: gi === 0 } : null)));
-    return v_flex().id("glr-list").flex_1().min_h(0).p(4).gap(2).overflow_y_scrollbar().track_scroll(this.scroll).children(items);
+    const items = groups.flatMap((g, gi) => g.items.map((x, i) => this.item(t, x, i === 0 ? { ...g, first: gi === 0 } : null)));
+    return v_flex().flex_1().min_h(0)
+      .when(this.filtering, (el) => el.child(this.filters(t, all)))
+      .child(v_flex().id("glr-list").flex_1().min_h(0).p(4).gap(2).overflow_y_scrollbar().track_scroll(this.scroll).children(items));
   }
 
   render() {

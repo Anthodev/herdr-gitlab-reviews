@@ -4,6 +4,7 @@
 export const MIN_REFRESH = 30;
 export const MAX_REFRESH = 3600;
 export const SCOPES = ["project", "all"];
+export const MARKS = ["bar", "fill", "both"]; // how a row shows its status color
 export const ACTION_KINDS = ["agent", "shell"];
 export const WHERE = ["terminal", "background"];
 
@@ -23,6 +24,7 @@ export const DEFAULTS = {
   includeDrafts: true,
   includeReviewRequests: true,
   avatars: true, // authors' avatars, downloaded once each (avatar-cache.js)
+  statusMark: "bar",
   labels: [],
   excludeLabels: [],
   hostname: "",
@@ -63,6 +65,7 @@ export function normalizeConfig(raw) {
     includeDrafts: bool(c.includeDrafts, DEFAULTS.includeDrafts),
     includeReviewRequests: bool(c.includeReviewRequests, DEFAULTS.includeReviewRequests),
     avatars: bool(c.avatars, DEFAULTS.avatars),
+    statusMark: MARKS.includes(c.statusMark) ? c.statusMark : DEFAULTS.statusMark,
     labels: labelList(c.labels),
     excludeLabels: labelList(c.excludeLabels),
     hostname: str(c.hostname).replace(/^https?:\/\//i, "").replace(/\/+$/, ""),

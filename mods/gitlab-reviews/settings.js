@@ -21,7 +21,7 @@ export class SettingsDialog {
 
   fill(c) {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
-    this.avatars = c.avatars;
+    this.avatars = c.avatars; this.statusMark = c.statusMark;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -52,6 +52,7 @@ export class SettingsDialog {
       includeDrafts: this.includeDrafts,
       includeReviewRequests: this.includeReviewRequests,
       avatars: this.avatars,
+      statusMark: this.statusMark,
       labels: labelList(this.labels.value()),
       excludeLabels: labelList(this.excludeLabels.value()),
       hostname: this.hostname.value(),
@@ -125,6 +126,8 @@ export class SettingsDialog {
           toggle(t, "glr-s-reviews", this.includeReviewRequests, (cx) => { this.includeReviewRequests = !this.includeReviewRequests; cx.notify(); })))
         .child(this.row(t, "Authors' avatars", "Downloaded once each from GitLab or Gravatar, without your token. Off: initials, no download.",
           toggle(t, "glr-s-avatars", this.avatars, (cx) => { this.avatars = !this.avatars; cx.notify(); })))
+        .child(this.row(t, "Status color", "How a merge request shows it: a bar on its left, its background, or both.",
+          segmented(t, "glr-s-mark", [["bar", "Bar"], ["fill", "Background"], ["both", "Both"]], this.statusMark, (m, cx) => { this.statusMark = m; cx.notify(); })))
         .child(this.row(t, "Only these labels", "Comma-separated; empty: all.", this.input(t, this.labels)))
         .child(this.row(t, "Hide these labels", "Comma-separated.", this.input(t, this.excludeLabels)))
         .child(this.section(t, "Instance"))
