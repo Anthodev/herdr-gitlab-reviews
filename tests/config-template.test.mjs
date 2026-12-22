@@ -32,6 +32,8 @@ test("config: defaults, bounds, labels, actions", () => {
   assert.equal(normalizeConfig({ statusMark: "both" }).statusMark, "both");
   assert.equal(normalizeConfig({ statusMark: "nope" }).statusMark, "bar");
   assert.deepEqual(c.hiddenButtons, []);
+  assert.equal(c.mergeOthers, true);
+  assert.equal(parseConfig(serializeConfig({ mergeOthers: false })).mergeOthers, false);
   assert.deepEqual(normalizeConfig({ hiddenButtons: "copy" }).hiddenButtons, []);
   assert.deepEqual(parseConfig(serializeConfig({ hiddenButtons: ["copy", "nope", "open", "copy"] })).hiddenButtons, ["open", "copy"]);
   assert.equal(c.hostname, "git.corp.io");

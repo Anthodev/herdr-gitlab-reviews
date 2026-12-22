@@ -230,6 +230,7 @@ The gear at the top of the panel opens the settings. They are saved to
 | `statusMark` | `"bar"` | how a merge request shows its status color: `"bar"` on its left, `"fill"` its background, or `"both"` |
 | `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
 | `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"description"`, `"comment"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
+| `mergeOthers` | `true` | show the Merge button on merge requests you didn't create; `false`: only on yours. The merge command still works |
 | `buttonOrder` | as listed above, then the custom actions | order of these buttons; the ones left out come last |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |

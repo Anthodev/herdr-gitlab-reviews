@@ -29,7 +29,7 @@ export class SettingsDialog {
   fill(c) {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
     this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
-    this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder;
+    this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder; this.mergeOthers = c.mergeOthers;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -94,6 +94,7 @@ export class SettingsDialog {
       statusMark: this.statusMark,
       checkUpdates: this.checkUpdates,
       hiddenButtons: [...this.hidden],
+      mergeOthers: this.mergeOthers,
       buttonOrder: this.order,
       labels: labelList(this.labels.value()),
       excludeLabels: labelList(this.excludeLabels.value()),
@@ -239,6 +240,8 @@ export class SettingsDialog {
         .child(this.section(t, "Merge request buttons"))
         .child(div().pb(2).text_size(11.5).text_color(t.dim).child("Shown on an unfolded merge request, in this order: drag a row or use its arrows. Keys and commands work even when their button is hidden."))
         .children(this.order.map((id, i) => this.buttonRow(t, id, i)))
+        .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",
+          toggle(t, "glr-s-merge-others", this.mergeOthers, (cx) => { this.mergeOthers = !this.mergeOthers; cx.notify(); })))
         .child(this.section(t, "Instance"))
         .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
         .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))

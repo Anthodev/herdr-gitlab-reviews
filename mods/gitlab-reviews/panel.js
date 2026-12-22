@@ -452,7 +452,7 @@ export class Panel {
       open: [b("open", "external", "Open in the browser (Enter)")],
       checkout: [b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })],
       approve: m.canApprove || m.approvedByMe ? [approval] : [],
-      merge: m.canMerge ? [merge] : [],
+      merge: m.canMerge && (cfg?.mergeOthers || m.roles.includes("author")) ? [merge] : [],
       description: [b("description", "icons/file-text", "Read the description")],
       comment: m.canComment ? [b("comment", "comment", "Add a comment")] : [],
       copy: [b("copy", "link", "Copy the link")],
