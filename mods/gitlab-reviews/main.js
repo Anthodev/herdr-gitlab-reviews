@@ -3,9 +3,10 @@ import { props } from "herdr";
 import { Panel } from "./panel.js";
 import { SettingsDialog } from "./settings.js";
 import { CommentDialog } from "./comment.js";
+import { DescriptionWindow } from "./description.js";
 import { Probe } from "./probe.js";
 
-const FACES = { settings: SettingsDialog, comment: CommentDialog };
+const FACES = { settings: SettingsDialog, comment: CommentDialog, description: DescriptionWindow };
 
 function faceOf(p) {
   if (p.part === "probe") return Probe;

@@ -13,6 +13,8 @@ export const BUTTONS = [
   ["open", "Open in the browser"],
   ["checkout", "Check out the branch"],
   ["approve", "Approve"],
+  ["merge", "Merge"],
+  ["description", "Read the description"],
   ["comment", "Comment"],
   ["copy", "Copy the link"],
 ];

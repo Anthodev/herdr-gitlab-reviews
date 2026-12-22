@@ -29,7 +29,7 @@ const MR_FIELDS = `
   headPipeline { status }
   approvedBy { nodes { username } }
   reviewers { nodes { username mergeRequestInteraction { reviewState } } }
-  userPermissions { canApprove createNote }`;
+  userPermissions { canApprove createNote canMerge }`;
 
 // ponytail: the last 50 notes, a review of yours older than that is missed.
 const MY_REVIEW_NOTES = `
@@ -38,7 +38,7 @@ const MY_REVIEW_NOTES = `
 // Asked in a second query: with MR_FIELDS they go over GitLab's complexity limit (250), and an
 // instance without one of them (an older GitLab, the Community Edition) refuses the whole query.
 const FACTS = ["detailedMergeStatus", "approvalsRequired", "approvalsLeft", "resolvableDiscussionsCount", "resolvedDiscussionsCount",
-  "autoMergeEnabled", "mergeTrainIndex", "rebaseInProgress", "mergeError", "mergeAfter"];
+  "autoMergeEnabled", "mergeTrainIndex", "rebaseInProgress", "mergeError", "mergeAfter", "diffHeadSha"];
 
 function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "") {
   const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
@@ -72,6 +72,24 @@ export function approveArgs(host, mr, approve = true) {
   a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}/${approve ? "approve" : "unapprove"}`);
   return a;
 }
+
+// sha: GitLab refuses the merge when commits were pushed since the list was read.
+export function mergeArgs(host, mr) {
+  const a = ["api", "-X", "PUT"];
+  if (host) a.push("--hostname", host);
+  a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}/merge`, "-f", `sha=${mr.sha}`);
+  return a;
+}
+
+export function mrArgs(host, mr) {
+  const a = ["api"];
+  if (host) a.push("--hostname", host);
+  a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}`);
+  return a;
+}
+
+// UNCHECKED: GitLab checks it when asked to merge.
+export const canMergeNow = (m) => m.canMerge && Boolean(m.sha) && !m.autoMerge && m.train === null && ["MERGEABLE", "UNCHECKED"].includes(m.mergeStatus);
 
 // -f is a raw string (no @file reading).
 export function noteArgs(host, mr, body) {
@@ -124,6 +142,8 @@ export function normalizeMr(n, role, me) {
     openThreads: Math.max(0, (n.resolvableDiscussionsCount ?? 0) - (n.resolvedDiscussionsCount ?? 0)),
     canApprove: Boolean(n.userPermissions?.canApprove),
     canComment: Boolean(n.userPermissions?.createNote),
+    canMerge: Boolean(n.userPermissions?.canMerge),
+    sha: n.diffHeadSha ?? null,
     roles: [role],
   };
 }
@@ -189,7 +209,9 @@ export function glabError(r, host = "") {
   if (isRateLimited(r)) return rateLimitText(r);
   if (/401|unauthori[sz]ed|not authenticated|auth login|no token|token.*(invalid|expired)/i.test(err))
     return `glab is not logged in to ${host || "this instance"}: run \`glab auth login${host ? ` --hostname ${host}` : ""}\``;
-  if (/403|forbidden|insufficient_scope/i.test(err)) return "GitLab refused it: your token lacks the permission (scope `api` needed to approve or comment)";
+  if (/403|forbidden|insufficient_scope/i.test(err)) return "GitLab refused it: your token lacks the permission (scope `api` needed to approve, merge or comment)";
+  if (/\b405\b|method not allowed/i.test(err)) return "GitLab can't merge it in its current state";
+  if (/\b409\b|sha does not match/i.test(err)) return "New commits were pushed since the last refresh: look at them, then merge again";
   if (/404|not found/i.test(err)) return "GitLab could not find this project or merge request";
   if (/could not resolve|no such host|connection refused|timeout|timed out|network/i.test(err)) return "GitLab could not be reached";
   const line = err.split("\n").map((s) => s.trim()).find(Boolean);

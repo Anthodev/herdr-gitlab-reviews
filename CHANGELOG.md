@@ -13,6 +13,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 - feat(gitlab-reviews): choose each custom action's icon among Tabler's outline icons
 - feat(gitlab-reviews): let an agent action resume the merge request's session with a follow-up message
 - feat(gitlab-reviews): choose which buttons an unfolded merge request shows
+- feat(gitlab-reviews): merge a merge request after a second click, and read its description in a floating window
 
 ### Maintenance
 

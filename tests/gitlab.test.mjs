@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, noteArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
+import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, noteArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
 
 test("parseRemote: ssh, scp, https, ports, subgroups", () => {
   assert.deepEqual(parseRemote("git@gitlab.com:group/proj.git"), { host: "gitlab.com", path: "group/proj" });
@@ -29,6 +29,8 @@ test("argv builders", () => {
   assert.deepEqual(approveArgs("h", mr), ["api", "-X", "POST", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/approve"]);
   assert.equal(approveArgs("h", mr, false).at(-1), "projects/g%2Fsub%2Fp/merge_requests/7/unapprove");
   assert.deepEqual(noteArgs("h", mr, "@file hi").slice(-3), ["projects/g%2Fsub%2Fp/merge_requests/7/notes", "-f", "body=@file hi"]);
+  assert.deepEqual(mergeArgs("h", { ...mr, sha: "abc" }), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/merge", "-f", "sha=abc"]);
+  assert.deepEqual(mrArgs("", mr), ["api", "projects/g%2Fsub%2Fp/merge_requests/7"]);
 });
 
 const node = (iid, extra = {}) => ({
@@ -90,6 +92,15 @@ test("the merge facts come from a second answer, and may be missing", () => {
   assert.deepEqual(missingFields({ code: 1, stderr: "401" }), []);
 });
 
+test("canMergeNow: allowed, mergeable, at a known commit", () => {
+  const ok = { userPermissions: { canMerge: true }, detailedMergeStatus: "MERGEABLE", diffHeadSha: "abc" };
+  const can = (extra) => canMergeNow(fromResponse({ data: { currentUser: { username: "me", authored: { nodes: [node(1, { ...ok, ...extra })] } } } }).mrs[0]);
+  assert.equal(can({}), true);
+  assert.equal(can({ detailedMergeStatus: "UNCHECKED" }), true);
+  for (const no of [{ userPermissions: { canMerge: false } }, { detailedMergeStatus: "NOT_APPROVED" }, { detailedMergeStatus: null }, { diffHeadSha: null }, { autoMergeEnabled: true }, { mergeTrainIndex: 0 }])
+    assert.equal(can(no), false, JSON.stringify(no));
+});
+
 test("fromResponse surfaces GraphQL errors and missing user", () => {
   assert.throws(() => fromResponse({ errors: [{ message: "boom" }] }), /boom/);
   assert.throws(() => fromResponse({ data: { currentUser: null } }), /glab auth status/);
@@ -121,6 +132,8 @@ test("glabError, ago", () => {
   assert.equal(glabError({ code: 1, stderr: "401" }, "git.corp.io"), "glab is not logged in to git.corp.io: run `glab auth login --hostname git.corp.io`");
   assert.match(glabError({ code: 127, stderr: "`glab` was not found: install glab and run `glab auth login`" }, "gitlab.com"), /was not found/);
   assert.match(glabError({ code: 1, stderr: "403 Forbidden insufficient_scope" }), /scope `api`/);
+  assert.match(glabError({ code: 1, stderr: "glab: 405 Method Not Allowed (HTTP 405)" }), /can't merge/);
+  assert.match(glabError({ code: 1, stderr: "glab: SHA does not match HEAD of source branch: abc (HTTP 409)" }), /New commits/);
   assert.equal(glabError({ code: 3, stderr: "" }), "glab failed (exit 3)");
   const now = Date.parse("2026-12-16T12:00:00Z");
   assert.equal(ago("2026-12-16T11:59:30Z", now), "now");

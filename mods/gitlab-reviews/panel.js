@@ -3,11 +3,11 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, knownHosts } from "./store.js";
 import { parseConfig } from "./config.js";
-import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "./gitlab.js";
+import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
-import { glab, openUrl, setApproval, runCustom, toast, message } from "./actions.js";
+import { glab, openUrl, setApproval, mergeMr, runCustom, toast, message } from "./actions.js";
 import { actionIcon } from "./icons.js";
 import { location } from "./location.js";
 import { blockShown } from "./visibility.js";
@@ -301,8 +301,13 @@ export class Panel {
       openOverlay({ mod: NAME, kind: "dialog", width: 520, height: 320, props: { dialog: "comment", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
       return;
     }
+    if (what === "description") {
+      openOverlay({ mod: NAME, kind: "window", key: "glr-description", width: 640, height: 0.7, props: { dialog: "description", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
+      return;
+    }
     if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }
-    if (what === "approve" && this.armed !== m.key) { this.arm(m.key, cx); return; }
+    const arming = `${what}:${m.key}`;
+    if ((what === "approve" || what === "merge") && this.armed !== arming) { this.arm(arming, cx); return; }
     this.armed = null; this.armTimer?.cancel?.();
     this.busy.set(m.key, what);
     cx.spawn(async (cx) => {
@@ -313,12 +318,19 @@ export class Panel {
           await setApproval(cfg, ctx, m, what === "approve");
           toast(what === "approve" ? `!${m.iid} approved` : `!${m.iid} approval removed`, m.title, "success");
           this.fetch(cx);
+        } else if (what === "merge") {
+          await mergeMr(cfg, ctx, m);
+          toast(`!${m.iid} merged into ${m.target}`, m.title, "success");
+          this.fetch(cx);
         } else if (what.startsWith("custom:")) {
           const a = cfg.actions[Number(what.slice(7))];
           const said = a ? await runCustom(a, m, { root: ctx.root, host: ctx.host, on: ctx.on }) : null;
           if (said) toast(a.name, said, "success");
         }
-      } catch (e) { toast(failTitle(m, what), message(e), "error"); }
+      } catch (e) {
+        toast(failTitle(m, what), message(e), "error");
+        if (what === "merge") this.fetch(cx);
+      }
       this.busy.delete(m.key);
       cx.notify();
     });
@@ -336,6 +348,7 @@ export class Panel {
     if (!m) return;
     if (what === "checkout" && !this.canCheckout(m)) return;
     if ((what === "approve" && !m.canApprove) || (what === "comment" && !m.canComment) || (what === "unapprove" && !m.approvedByMe)) return;
+    if (what === "merge" && !canMergeNow(m)) return;
     this.act(m, what, cx);
   }
 
@@ -428,15 +441,20 @@ export class Panel {
     const jj = this.ctx?.vcs === "jj";
     const verb = jj ? `jj new on bookmark ${m.branch}` : `Switch to ${m.branch}`;
     const checkoutTip = this.canCheckout(m) ? `${verb} (c)` : "Focus a terminal in this merge request's repository to check it out";
-    const armed = this.armed === m.key, approve = armed
+    const approve = this.armed === `approve:${m.key}`
       ? b("approve", "check", `Click again to approve !${m.iid}`, { armed: t.ansi3 })
       : b("approve", "check", "Approve this merge request");
+    const ready = canMergeNow(m), merge = ready && this.armed === `merge:${m.key}`
+      ? b("merge", "merge", `Click again to merge !${m.iid} into ${m.target}`, { armed: t.ansi3 })
+      : b("merge", "merge", ready ? `Merge into ${m.target}` : "GitLab can't merge it yet", { disabled: !ready });
     return h_flex().flex_wrap().justify_evenly().gap(2).pt(2)
       .when(shown("open"), (el) => el.child(b("open", "external", "Open in the browser (Enter)")))
       .when(shown("checkout"), (el) => el.child(b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })))
       .when(shown("approve") && (m.canApprove || m.approvedByMe), (el) => el.child(m.approvedByMe
         ? b("unapprove", "check", "Approved: remove your approval", { active: true })
         : approve))
+      .when(shown("merge") && m.canMerge, (el) => el.child(merge))
+      .when(shown("description"), (el) => el.child(b("description", "icons/file-text", "Read the description")))
       .when(shown("comment") && m.canComment, (el) => el.child(b("comment", "comment", "Add a comment")))
       .when(shown("copy"), (el) => el.child(b("copy", "link", "Copy the link")))
       .children((cfg?.actions ?? []).map((a, i) => b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)));

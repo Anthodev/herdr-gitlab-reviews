@@ -66,9 +66,12 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 - **Checkout.** In a jj repository: fetch the bookmark, track it and `jj new` on it. In a git one:
   fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
   comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).
-- **Approve, unapprove, comment.** Shown only when GitLab says you may. Approving takes a second
-  click (or key press) within 4 seconds. A comment is a plain note on the merge request, not on a
-  line.
+- **Approve, unapprove, merge, comment.** Shown only when GitLab says you may. Approving and merging
+  take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now,
+  follows the merge request's squash and branch deletion options, and is refused if commits were
+  pushed since the last refresh. A comment is a plain note on the merge request, not on a line.
+- **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
+  Images show as links.
 - **Custom actions.** Start an agent with a prompt, or run a shell command, for the selected merge
   request, with its number, branch or URL filled in. A "Review with an agent" action comes set up.
 - **Open in the browser, copy the link.**
@@ -103,7 +106,7 @@ where to place it.
   glab auth status                                   # check
   ```
 
-  Listing needs the `read_api` scope. Approve and Comment need `api`; without it GitLab refuses
+  Listing needs the `read_api` scope. Approve, Merge and Comment need `api`; without it GitLab refuses
   and the panel says so.
 - **git**, **jj** for jj repositories (colocated or not), **curl** for avatars.
 
@@ -198,7 +201,7 @@ the palette):
 | `gitlab-reviews.update` | ask GitHub for the latest release now, and install it if it is newer |
 | `gitlab-reviews.view:all`, `view:created`, `view:assigned` | switch view |
 | `gitlab-reviews.next`, `gitlab-reviews.prev` | move the selection |
-| `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `comment`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
+| `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `merge`, `description`, `comment`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
 
 ```json
 { "global": { "ctrl-alt-g": "gitlab-reviews.view:assigned", "ctrl-alt-a": "gitlab-reviews.act:custom:0" } }
@@ -222,7 +225,7 @@ The gear at the top of the panel opens the settings. They are saved to
 | `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
 | `statusMark` | `"bar"` | how a merge request shows its status color: `"bar"` on its left, `"fill"` its background, or `"both"` |
 | `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
-| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"comment"`, `"copy"`; their keys and commands still work |
+| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"description"`, `"comment"`, `"copy"`; their keys and commands still work |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |
 | `hostname` | `""` | the GitLab host; empty: the remote's. Set it when the API host differs from the SSH remote's, or for `"all"` outside a repository (empty there: glab's default host) |
@@ -286,7 +289,8 @@ usable directly. Actions run in the repository's root when there is one.
 ## Privacy
 
 The mod keeps no token. It runs `glab api graphql` for the lists, `glab api -X POST` on
-`…/approve`, `…/unapprove` and `…/notes` for the actions, and `git` and `jj` in your repository.
+`…/approve`, `…/unapprove` and `…/notes` and `-X PUT` on `…/merge` for the actions, a plain
+`glab api` for a description you open, and `git` and `jj` in your repository.
 With `avatars` on, it also downloads each author's avatar once with `curl`, without your token,
 from GitLab or from Gravatar where GitLab points, into
 `~/.config/herdr-app/data/gitlab-reviews/avatars/`. With `checkUpdates` on, it asks github.com when
@@ -305,7 +309,7 @@ session, never to a token: no setting of the mod can show them there.
   window is hidden; a refresh that came due meanwhile runs the second it shows again.
 - **Two requests per refresh.** One GraphQL query fetches the three lists, a second their merge
   facts (merge status, threads, approvals required): together they would exceed GitLab's limit per
-  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 236 and 95. A field the
+  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 245 and 104. A field the
   instance doesn't have is left out; if the second query fails, the list still shows and says its
   statuses are incomplete.
 - **Local commands on a repository change only.** Moving within a repository runs nothing;
@@ -330,7 +334,8 @@ session, never to a token: no setting of the mod can show them there.
   `glab mr checkout`.
 - A git checkout over local changes that would be overwritten fails with git's message; nothing is
   stashed for you.
-- Approve and Comment depend on GitLab's permissions and your token's scope; the buttons follow
+- Merge merges immediately: it neither sets auto-merge nor adds to a merge train.
+- Approve, Merge and Comment depend on GitLab's permissions and your token's scope; the buttons follow
   what GitLab reports.
 
 ## Update and uninstall
@@ -412,7 +417,7 @@ already exists fails: tags are never moved to make a run pass.
 
 | File | |
 |---|---|
-| `main.js` | picks the face: panel, settings dialog, comment dialog or probe |
+| `main.js` | picks the face: panel, settings dialog, comment dialog, description window or probe |
 | `panel.js` | the panel: folder → repository → remote, fetching, views, actions, keys |
 | `gitlab.js` | remote parsing, the GraphQL queries, rows, titles, views, filters, glab argv, errors (pure) |
 | `status.js` | a merge request's status, its other problems, groups and their order (pure) |
@@ -422,8 +427,9 @@ already exists fails: tags are never moved to make a run pass.
 | `template.js` | placeholders for prompts and shell commands (pure) |
 | `config.js` | settings defaults and validation (pure) |
 | `icons.js` | a custom action's icon: name check, default, suggestions, search (pure) |
-| `actions.js` | browser, approve, comment, custom actions |
-| `settings.js`, `comment.js` | the dialogs |
+| `actions.js` | browser, approve, merge, description, comment, custom actions |
+| `settings.js`, `comment.js`, `description.js` | the dialogs and the description window |
+| `markdown.js` | a description prepared for the preview, and its links (pure) |
 | `visibility.js` | whether the panel's block is on screen, from the layout tree (pure) |
 | `ratelimit.js` | GitLab's 429 as glab reports it, and the wait after one (pure) |
 | `avatar.js`, `avatar-cache.js` | avatar URL, file name, image check, initials (pure); avatars on disk |

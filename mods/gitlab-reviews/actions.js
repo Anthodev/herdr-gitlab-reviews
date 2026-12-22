@@ -1,6 +1,6 @@
 import { exec, hc, run, notify, window, knownAgents, agents, terminals } from "herdr";
 import { randomUUID } from "crypto";
-import { approveArgs, noteArgs, glabError } from "./gitlab.js";
+import { approveArgs, mergeArgs, mrArgs, noteArgs, glabError } from "./gitlab.js";
 import { fillPrompt, shellArgv } from "./template.js";
 import { program, canResume, sessionKey, startArgv, resumeArgv, savedArgv, liveTerminal } from "./sessions.js";
 
@@ -28,6 +28,17 @@ export async function openUrl(url) {
 export async function setApproval(cfg, ctx, mr, approve) {
   const r = await glab(cfg, approveArgs(ctx.host, mr, approve), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
   if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+}
+
+export async function mergeMr(cfg, ctx, mr) {
+  const r = await glab(cfg, mergeArgs(ctx.host, mr), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 60_000 });
+  if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+}
+
+export async function readDescription(cfg, ctx, mr) {
+  const r = await glab(cfg, mrArgs(ctx.host, mr), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
+  if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+  return String(JSON.parse(r.stdout).description ?? "");
 }
 
 export async function addNote(cfg, ctx, mr, body) {
