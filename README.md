@@ -277,6 +277,7 @@ The gear at the top of the panel opens the settings. They are saved to
 | `where` | shell kind only: `"terminal"`, a new tab that stays open until Enter, or `"background"`, whose last output line shows in a notification |
 | `resume` | agent kind only, off by default: `true` follows up in the session this action started for the merge request instead of starting another one, below |
 | `followUp` | with `resume`: the message that session gets, e.g. `"The branch changed: review {ref} again"`; empty: the prompt again |
+| `showOn` | the merge requests that show the button: `"all"` (default), `"mine"`, the ones you created, or `"others"` |
 
 With `resume`, the first click starts a session with the prompt; the next ones on the same merge
 request go to its terminal and send `followUp`, or reopen the session with it if you closed it. Each

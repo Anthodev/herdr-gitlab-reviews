@@ -43,7 +43,7 @@ export class SettingsDialog {
     const name = field(a.name, "Name shown on the button");
     name.on("change", (_e, cx) => cx.notify());
     return {
-      id: a.id, name, kind: a.kind, where: a.where, icon: a.icon, resume: a.resume,
+      id: a.id, name, kind: a.kind, where: a.where, icon: a.icon, resume: a.resume, showOn: a.showOn,
       agent: field(a.agent, "Agent key (empty: the first installed)"),
       command: TextareaState.new({ value: a.command, placeholder: "Prompt or shell command", rows: 3 }),
       followUp: TextareaState.new({ value: a.followUp, placeholder: "Follow-up message (empty: the prompt again)", rows: 2 }),
@@ -51,7 +51,7 @@ export class SettingsDialog {
   }
 
   addAction() {
-    const a = this.actionRow({ id: freeId(new Set(this.actions.map((x) => x.id))), name: "", icon: "", kind: "agent", agent: "", command: "", where: "terminal", resume: false, followUp: "" });
+    const a = this.actionRow({ id: freeId(new Set(this.actions.map((x) => x.id))), name: "", icon: "", kind: "agent", agent: "", command: "", where: "terminal", resume: false, followUp: "", showOn: "all" });
     this.actions.push(a);
     this.order = [...this.order, actionKey(a)];
   }
@@ -101,7 +101,7 @@ export class SettingsDialog {
       hostname: this.hostname.value(),
       remote: this.remote.value(),
       glab: this.glab.value(),
-      actions: this.actions.map((a) => ({ id: a.id, name: a.name.value(), icon: a.icon, kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where, resume: a.resume, followUp: a.followUp.value() })),
+      actions: this.actions.map((a) => ({ id: a.id, name: a.name.value(), icon: a.icon, kind: a.kind, agent: a.agent.value(), command: a.command.value(), where: a.where, resume: a.resume, followUp: a.followUp.value(), showOn: a.showOn })),
     });
   }
 
@@ -204,6 +204,9 @@ export class SettingsDialog {
       .when(a.kind === "shell", (el) => el.child(h_flex().gap(8).items_center().text_size(12).text_color(t.dim)
         .child(div().child("Run"))
         .child(segmented(t, `glr-s-where-${i}`, [["terminal", "In a new tab"], ["background", "In the background"]], a.where, (w, cx) => { a.where = w; cx.notify(); }))))
+      .child(h_flex().gap(8).items_center().text_size(12).text_color(t.dim)
+        .child(div().child("Show on"))
+        .child(segmented(t, `glr-s-show-${i}`, [["all", "All merge requests"], ["mine", "Mine"], ["others", "Others'"]], a.showOn, (s, cx) => { a.showOn = s; cx.notify(); })))
       .child(div().h(70).rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background).p(6)
         .child(Textarea.new(a.command).size_full().text_size(12.5)))
       .when(a.kind === "agent", (el) => el.child(h_flex().gap(8).items_center()

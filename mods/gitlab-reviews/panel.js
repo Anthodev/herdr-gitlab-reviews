@@ -2,7 +2,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, knownHosts } from "./store.js";
-import { parseConfig, actionKey } from "./config.js";
+import { parseConfig, actionKey, actionShown } from "./config.js";
 import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
 import { checkout } from "./repo.js";
@@ -456,7 +456,7 @@ export class Panel {
       description: [b("description", "icons/file-text", "Read the description")],
       comment: m.canComment ? [b("comment", "comment", "Add a comment")] : [],
       copy: [b("copy", "link", "Copy the link")],
-      ...Object.fromEntries((cfg?.actions ?? []).map((a, i) => [actionKey(a), [b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)]])),
+      ...Object.fromEntries((cfg?.actions ?? []).map((a, i) => [actionKey(a), actionShown(a, m.roles.includes("author")) ? [b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)] : []])),
     };
     return h_flex().flex_wrap().justify_evenly().gap(2).pt(2)
       .children((cfg?.buttonOrder ?? []).filter(shown).flatMap((id) => buttons[id]));

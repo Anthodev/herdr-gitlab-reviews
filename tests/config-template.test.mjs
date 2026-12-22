@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeConfig, parseConfig, serializeConfig, labelList, moved, DEFAULTS, MIN_REFRESH } from "../mods/gitlab-reviews/config.js";
+import { normalizeConfig, parseConfig, serializeConfig, labelList, moved, actionShown, DEFAULTS, MIN_REFRESH } from "../mods/gitlab-reviews/config.js";
 import { fillPrompt, fillShell, envPairs, shellArgv } from "../mods/gitlab-reviews/template.js";
 
 test("config: button order keeps every button once, custom actions included", () => {
@@ -17,6 +17,16 @@ test("config: button order keeps every button once, custom actions included", ()
   assert.deepEqual(moved(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
   assert.deepEqual(moved(["a", "b", "c"], 0, 2), ["b", "c", "a"]);
   assert.deepEqual(moved(["a", "b"], 1, 2), ["a", "b"]);
+});
+
+test("config: an action shows on my merge requests, others' or all", () => {
+  const shown = (showOn) => {
+    const a = parseConfig(serializeConfig({ actions: [{ name: "x", command: "y", showOn }] })).actions[0];
+    return [actionShown(a, true), actionShown(a, false)];
+  };
+  assert.deepEqual(shown("mine"), [true, false]);
+  assert.deepEqual(shown("others"), [false, true]);
+  for (const v of ["all", undefined, "nope"]) assert.deepEqual(shown(v), [true, true]);
 });
 
 test("config: defaults, bounds, labels, actions", () => {
@@ -37,7 +47,7 @@ test("config: defaults, bounds, labels, actions", () => {
   assert.deepEqual(normalizeConfig({ hiddenButtons: "copy" }).hiddenButtons, []);
   assert.deepEqual(parseConfig(serializeConfig({ hiddenButtons: ["copy", "nope", "open", "copy"] })).hiddenButtons, ["open", "copy"]);
   assert.equal(c.hostname, "git.corp.io");
-  assert.deepEqual(c.actions, [{ id: "1", name: "x", icon: "", kind: "shell", agent: "", command: "echo", where: "terminal", resume: false, followUp: "" }]);
+  assert.deepEqual(c.actions, [{ id: "1", name: "x", icon: "", kind: "shell", agent: "", command: "echo", where: "terminal", resume: false, followUp: "", showOn: "all" }]);
   const again = normalizeConfig({ actions: [{ name: "r", kind: "agent", command: "p", resume: true, followUp: " Look again at {ref} " }] }).actions[0];
   assert.equal(again.resume, true);
   assert.equal(again.followUp, "Look again at {ref}");

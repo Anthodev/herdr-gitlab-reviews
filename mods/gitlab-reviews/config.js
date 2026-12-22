@@ -8,6 +8,7 @@ export const SCOPES = ["project", "all"];
 export const MARKS = ["bar", "fill", "both"];
 export const ACTION_KINDS = ["agent", "shell"];
 export const WHERE = ["terminal", "background"];
+export const SHOW_ON = ["all", "mine", "others"];
 
 export const BUTTONS = [
   ["open", "Open in the browser"],
@@ -21,6 +22,8 @@ export const BUTTONS = [
 
 // A custom action's button in `buttonOrder` and `hiddenButtons`.
 export const actionKey = (a) => `action:${a.id}`;
+
+export const actionShown = (a, mine) => a.showOn === "all" || (a.showOn === "mine") === mine;
 
 export function freeId(taken) {
   let n = 1;
@@ -44,6 +47,7 @@ export const DEFAULT_ACTIONS = [
     where: "terminal",
     resume: false,
     followUp: "",
+    showOn: "all",
   },
 ];
 
@@ -90,6 +94,7 @@ export function normalizeAction(a) {
     where: WHERE.includes(a.where) ? a.where : "terminal",
     resume: bool(a.resume, false),
     followUp: str(a.followUp),
+    showOn: SHOW_ON.includes(a.showOn) ? a.showOn : "all",
   };
 }
 
