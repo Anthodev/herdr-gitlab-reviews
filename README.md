@@ -75,6 +75,7 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 - **Filters.** Drafts on or off, labels to keep, labels to hide, this project or all of them.
 - **Quiet.** One request per refresh, none while the panel is hidden, and a pause with "paused
   until HH:MM" when GitLab's rate limit answers.
+- **Updates itself, when you say so.** A new release shows as a bar in the panel; Update installs it.
 - **Any machine.** In a space on another machine, `glab`, `git` and `jj` run there; the browser
   opens here.
 
@@ -194,6 +195,7 @@ the palette):
 |---|---|
 | `gitlab-reviews.refresh` | refresh |
 | `gitlab-reviews.settings` | open the settings |
+| `gitlab-reviews.update` | ask GitHub for the latest release now, and install it if it is newer |
 | `gitlab-reviews.view:all`, `view:created`, `view:assigned` | switch view |
 | `gitlab-reviews.next`, `gitlab-reviews.prev` | move the selection |
 | `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `comment`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
@@ -219,6 +221,7 @@ The gear at the top of the panel opens the settings. They are saved to
 | `includeReviewRequests` | `true` | list review requests in Assigned |
 | `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
 | `statusMark` | `"bar"` | how a merge request shows its status color: `"bar"` on its left, `"fill"` its background, or `"both"` |
+| `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |
 | `hostname` | `""` | the GitLab host; empty: the remote's. Set it when the API host differs from the SSH remote's, or for `"all"` outside a repository (empty there: glab's default host) |
@@ -275,7 +278,8 @@ The mod keeps no token. It runs `glab api graphql` for the lists, `glab api -X P
 `…/approve`, `…/unapprove` and `…/notes` for the actions, and `git` and `jj` in your repository.
 With `avatars` on, it also downloads each author's avatar once with `curl`, without your token,
 from GitLab or from Gravatar where GitLab points, into
-`~/.config/herdr-app/data/gitlab-reviews/avatars/`. Nothing else leaves your machine, and the
+`~/.config/herdr-app/data/gitlab-reviews/avatars/`. With `checkUpdates` on, it asks github.com when
+Herdr opens, then every 6 hours, which release of the mod is the latest, without any credential. Nothing else leaves your machine, and the
 settings file holds only the settings above.
 
 A self-managed instance that hides avatars from visitors answers a sign-in page instead of an
@@ -320,7 +324,19 @@ session, never to a token: no setting of the mod can show them there.
 
 ## Update and uninstall
 
-**Update:** `git pull` in the clone. Herdr doesn't notice changes inside a linked mod folder: make
+**Update:** when a release newer than the installed version is out, the panel shows "Version X.Y.Z is
+available": Notes opens its page, Update installs it and Herdr reloads the mod. Nothing is installed
+without that click (or the `gitlab-reviews.update` command). Release candidates are never offered.
+
+- A linked clone fast-forwards to the release's tag. It is left alone, with a message, when it has
+  local changes or commits of its own, or is a jj repository.
+- A copied or extracted folder is replaced by the release's archive, once its SHA-256 matches the
+  release's `SHA256SUMS`. The old folder, your edits included, is kept in
+  `~/.config/herdr-app/data/gitlab-reviews/update/previous/` until the next update: move it back to
+  undo.
+- On Windows, update by hand.
+
+**By hand:** `git pull` in the clone. Herdr doesn't notice changes inside a linked mod folder: make
 the link again to load the new code,
 `ln -sfn "$(readlink ~/.config/herdr-app/mods/gitlab-reviews)" ~/.config/herdr-app/mods/gitlab-reviews`.
 A copy is copied again; a release's archive is extracted over the old folder. Your settings stay:
@@ -399,6 +415,7 @@ already exists fails: tags are never moved to make a run pass.
 | `visibility.js` | whether the panel's block is on screen, from the layout tree (pure) |
 | `ratelimit.js` | GitLab's 429 as glab reports it, and the wait after one (pure) |
 | `avatar.js`, `avatar-cache.js` | avatar URL, file name, image check, initials (pure); avatars on disk |
+| `update.js` | the mod's own updates: latest release tag, version order, installation (pure, `exec` injected) |
 | `store.js`, `ui.js`, `location.js` | settings file, drawing helpers, the followed folder |
 
 Outside the mod: `scripts/release-notes.mjs` and `scripts/check-release-ci.mjs` (the release

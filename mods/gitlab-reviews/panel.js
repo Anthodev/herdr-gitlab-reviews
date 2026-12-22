@@ -1,7 +1,7 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { exec, spaces, panes, focused, window, layout, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
-import { NAME, ICON, KEY, readConfigText, knownHosts } from "./store.js";
+import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
+import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, knownHosts } from "./store.js";
 import { parseConfig } from "./config.js";
 import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
@@ -14,12 +14,15 @@ import { isRateLimited, retryAfter, backoffSeconds, pausedText, clock } from "./
 import { absoluteAvatar, initials } from "./avatar.js";
 import { AvatarCache } from "./avatar-cache.js";
 import { Probe } from "./probe.js";
-import { iconButton, segmented, toneColor, ink, colors, tint, hex } from "./ui.js";
+import { CHECK_EVERY, isNewer, latestVersion, releaseUrl, install } from "./update.js";
+import { button, iconButton, segmented, toneColor, ink, colors, tint, hex } from "./ui.js";
 
 const KEEP = 20; // contexts whose last answer stays in memory
 const AV = 18; // px, an author's avatar
 // The panel's blocks in a layout (not the probe's).
 const isPanelBlock = (c) => c?.mod === NAME && c.props?.part !== "probe";
+let updating = false; // the mod's copies share it: one installation at a time
+let checkedAt = 0; // shared too, and back to 0 when Herdr opens: the first panel shown asks GitHub
 const EMPTY = { all: "No open merge request created by or assigned to you", created: "You have no open merge request", assigned: "No open merge request from someone else is assigned to you or awaits your review" };
 
 function whereText(c) {
@@ -73,12 +76,13 @@ export class Panel {
     this.filtering = false; this.picked = new Set(); // the status filter: open, and the words kept
     this.held = new Map(); // holdKey → { until, level }: no request before `until`, after a 429
     this.refreshing = false; // a manual refresh is reading the settings
+    this.version = null; // the installed one
     this.avatars = new AvatarCache(); // rows ask while drawing; tick() downloads
     if (checking()) { this.cfg = parseConfig(null); return; }
     // ponytail: resolves the folder a second time while the panel shows; share its ctx if that costs.
     new Probe().track(cx);
     // A reload (a saved file) starts hidden copies too: they wait until they show.
-    cx.spawn(async (cx) => { await this.readConfig(); this.forceNext = true; this.tick(cx); });
+    cx.spawn(async (cx) => { this.version = await installedVersion(); await this.readConfig(); this.forceNext = true; this.tick(cx); });
     cx.timer.every(1000, (cx) => this.tick(cx));
     cx.spawn(async (cx) => {
       for (;;) { this.command(await nextCommand(), cx); cx.notify(); }
@@ -90,6 +94,7 @@ export class Panel {
     if (c === "focus") this.handle.focus();
     else if (c === "refresh") this.refresh(cx);
     else if (c === "settings") this.openSettings();
+    else if (c === "update") this.update(cx, true);
     else if (c.startsWith("view:")) this.setView(c.slice(5));
     else if (c === "next" || c === "prev") this.move(c === "next" ? 1 : -1);
     else if (c.startsWith("act:")) this.actSelected(c.slice(4), cx);
@@ -111,6 +116,37 @@ export class Panel {
     this.follow(cx, force);
     if (!force && this.ctx && !this.loading && Date.now() >= this.nextAt) this.fetch(cx);
     if (this.cfg.avatars && !this.holdOf(this.ctx)) this.avatars.pump(cx);
+    if (this.cfg.checkUpdates && Date.now() - checkedAt >= CHECK_EVERY) cx.spawn(() => this.checkUpdate().catch(() => {}));
+  }
+
+  // A failed check waits as long as another; what it knew stays.
+  async checkUpdate() {
+    checkedAt = Date.now();
+    setShared(KEY.update, { latest: await latestVersion(exec) });
+  }
+
+  newVersion() {
+    const latest = updateState().latest;
+    return isNewer(latest, this.version) ? latest : null;
+  }
+
+  // `ask`: GitHub again first (the command). Installing makes Herdr reload the mod.
+  update(cx, ask = false) {
+    if (updating) return;
+    updating = true;
+    cx.spawn(async (cx) => {
+      try {
+        if (!this.version) throw new Error("The installed version can't be read from the mod's mod.json");
+        if (ask) await this.checkUpdate();
+        const v = this.newVersion();
+        if (!v) { toast("GitLab reviews", `Up to date (${this.version})`); return; }
+        if (window()?.platform === "windows") throw new Error("On Windows, update by hand from the release's page");
+        toast("GitLab reviews", `Installing version ${v}…`);
+        await install(exec, String(appHome()), v);
+        this.version = v;
+        toast("GitLab reviews", `Updated to ${v}`, "success");
+      } catch (e) { toast("GitLab reviews: not updated", message(e), "error"); } finally { updating = false; cx.notify(); }
+    });
   }
 
   // On screen: its layout block shows (visibility.js), or it is a pane of the shown tab, or an
@@ -365,6 +401,15 @@ export class Panel {
       .when(!hold, (el) => el.child(div().flex_none().child(when)));
   }
 
+  updateBar(t, v) {
+    return h_flex().flex_none().px(12).py(6).gap(6).items_center().text_size(11.5).border_b(1).border_color(t.border)
+      .child(div().flex_1().min_w(0).truncate().child(`Version ${v} is available`))
+      .child(button(t, "glr-up-notes", "Notes", null, (_e, cx) => {
+        cx.spawn(async () => { try { await openUrl(releaseUrl(v)); } catch (e) { toast("Could not open the browser", message(e), "error"); } });
+      }, { tip: "What changed, in the browser" }))
+      .child(button(t, "glr-up", "Update", null, (_e, cx) => { this.update(cx); cx.notify(); }, { primary: true, busy: updating, tip: `Installed: ${this.version}` }));
+  }
+
   note(t, text, hint) {
     return v_flex().p(16).gap(6).text_size(12.5).text_color(t.dim)
       .child(div().child(text))
@@ -525,11 +570,13 @@ export class Panel {
   render() {
     const t = colors(), entry = this.ctxKey ? this.cache.get(this.ctxKey) : null;
     this.shown = [];
+    const v = this.cfg?.checkUpdates ? this.newVersion() : null;
     const n = entry?.mrs && this.cfg ? counts(filterMrs(entry.mrs, this.cfg)) : null;
     return v_flex().id(NAME).size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
       .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .child(this.header(t, n))
       .child(this.where(t, entry))
+      .when(Boolean(v), (el) => el.child(this.updateBar(t, v)))
       .child(this.body(t, entry));
   }
 }

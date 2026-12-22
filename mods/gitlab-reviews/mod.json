@@ -7,6 +7,7 @@
   "palette": [
     { "title": "GitLab reviews: refresh", "command": "gitlab-reviews.refresh", "words": "merge requests mr gitlab" },
     { "title": "GitLab reviews: settings", "command": "gitlab-reviews.settings", "words": "merge requests mr gitlab glab" },
+    { "title": "GitLab reviews: update the mod", "command": "gitlab-reviews.update", "words": "upgrade release version" },
     { "title": "GitLab reviews: all", "command": "gitlab-reviews.view:all", "words": "merge requests mr gitlab" },
     { "title": "GitLab reviews: created by me", "command": "gitlab-reviews.view:created", "words": "merge requests mr gitlab" },
     { "title": "GitLab reviews: assigned to me", "command": "gitlab-reviews.view:assigned", "words": "merge requests mr gitlab review" }

@@ -25,6 +25,7 @@ export const DEFAULTS = {
   includeReviewRequests: true,
   avatars: true, // authors' avatars, downloaded once each (avatar-cache.js)
   statusMark: "bar",
+  checkUpdates: true, // of the mod itself (update.js)
   labels: [],
   excludeLabels: [],
   hostname: "",
@@ -66,6 +67,7 @@ export function normalizeConfig(raw) {
     includeReviewRequests: bool(c.includeReviewRequests, DEFAULTS.includeReviewRequests),
     avatars: bool(c.avatars, DEFAULTS.avatars),
     statusMark: MARKS.includes(c.statusMark) ? c.statusMark : DEFAULTS.statusMark,
+    checkUpdates: bool(c.checkUpdates, DEFAULTS.checkUpdates),
     labels: labelList(c.labels),
     excludeLabels: labelList(c.excludeLabels),
     hostname: str(c.hostname).replace(/^https?:\/\//i, "").replace(/\/+$/, ""),

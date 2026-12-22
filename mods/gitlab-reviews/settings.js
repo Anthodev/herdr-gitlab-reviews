@@ -21,7 +21,7 @@ export class SettingsDialog {
 
   fill(c) {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
-    this.avatars = c.avatars; this.statusMark = c.statusMark;
+    this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -53,6 +53,7 @@ export class SettingsDialog {
       includeReviewRequests: this.includeReviewRequests,
       avatars: this.avatars,
       statusMark: this.statusMark,
+      checkUpdates: this.checkUpdates,
       labels: labelList(this.labels.value()),
       excludeLabels: labelList(this.excludeLabels.value()),
       hostname: this.hostname.value(),
@@ -134,6 +135,9 @@ export class SettingsDialog {
         .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
         .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))
         .child(this.row(t, "glab command", "Name or full path.", this.input(t, this.glab)))
+        .child(this.section(t, "This mod"))
+        .child(this.row(t, "Check for updates", "Asks GitHub for the latest release when Herdr opens, then every 6 hours. Nothing is installed until you click Update.",
+          toggle(t, "glr-s-updates", this.checkUpdates, (cx) => { this.checkUpdates = !this.checkUpdates; cx.notify(); })))
         .child(this.section(t, "Custom actions"))
         .child(div().pb(6).text_size(11.5).text_color(t.dim).child(`Placeholders: ${PLACEHOLDER_HELP}. In a shell command they become quoted variables ("$MR_BRANCH"), so don't quote them again.`))
         .child(v_flex().gap(8).children(this.actions.map((a, i) => this.actionCard(t, a, i))))

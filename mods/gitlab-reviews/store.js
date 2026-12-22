@@ -12,14 +12,22 @@ export const KEY = {
   // by the probe (a 0-px copy with props { part: "probe" }) and any started panel, for other mods (a toolbar's icon).
   here: `${NAME}.here`,
   hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for (shared, saved)
+  update: `${NAME}.update`, // { latest }: the latest release's version
 };
 
 /** @returns {string[]} */
 export const knownHosts = () => { const v = shared(KEY.hosts); return Array.isArray(v) ? v : []; };
 
+/** @returns {{ latest?: string }} */
+export const updateState = () => shared(KEY.update) ?? {};
+
 const slash = (p) => String(p ?? "").replace(/\\/g, "/");
 export const dataDir = () => `${slash(appHome())}/data`;
 export const configPath = () => `${dataDir()}/gitlab-reviews.json`;
+
+export async function installedVersion() {
+  try { return JSON.parse(await readTextFile(`${slash(appHome())}/mods/${NAME}/mod.json`) ?? "{}").version ?? null; } catch { return null; }
+}
 
 export async function readConfigText() {
   try { return await readTextFile(configPath()); } catch { return null; }

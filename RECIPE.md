@@ -114,6 +114,9 @@ person's call: ask before editing another mod.
 
 ## Update
 
+The panel offers new releases itself (its Update button, or the `gitlab-reviews.update` command while
+it shows). By hand:
+
 ```sh
 git -C ~/src/herdr-gitlab-reviews pull
 ```
