@@ -1,6 +1,3 @@
-// Herdr keeps hidden blocks and their timers alive; check visibility before doing work.
-
-// root: layout(). match(content): whether a block's content is the mod's.
 // null: no such block in the tree (the copy is a pane or an overlay: shown as far as is known);
 // true: one of them is on screen; false: all of them are hidden.
 export function blockShown(root, match) {

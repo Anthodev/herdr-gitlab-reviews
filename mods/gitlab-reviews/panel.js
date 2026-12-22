@@ -18,11 +18,10 @@ import { CHECK_EVERY, isNewer, latestVersion, releaseUrl, install } from "./upda
 import { button, iconButton, segmented, toneColor, ink, colors, tint, hex } from "./ui.js";
 
 const KEEP = 20; // contexts whose last answer stays in memory
-const AV = 18; // px, an author's avatar
-// The panel's blocks in a layout (not the probe's).
+const AV = 18;
 const isPanelBlock = (c) => c?.mod === NAME && c.props?.part !== "probe";
-let updating = false; // the mod's copies share it: one installation at a time
-let checkedAt = 0; // shared too, and back to 0 when Herdr opens: the first panel shown asks GitHub
+let updating = false; // shared by the mod's copies
+let checkedAt = 0; // shared too; 0 again when Herdr opens, so the first panel shown checks
 const EMPTY = { all: "No open merge request created by or assigned to you", created: "You have no open merge request", assigned: "No open merge request from someone else is assigned to you or awaits your review" };
 
 function whereText(c) {
@@ -40,7 +39,7 @@ function actionTip(a) {
   return a.where === "background" ? "Run in the background" : "Run in a new terminal tab";
 }
 
-// GitLab's rate limits count per person and instance (and machine: its glab login).
+// GitLab's rate limits count per person and instance.
 const holdKey = (ctx) => `${ctx?.on ?? ""}|${ctx?.host ?? ""}`;
 
 function errorHint(error) {
@@ -66,18 +65,18 @@ export class Panel {
     this.cfg = null;
     this.rev = shared(KEY.rev) ?? 0;
     this.stale = shared(KEY.stale) ?? 0;
-    this.last = new Map(); // space id → last folder (location.js)
+    this.last = new Map(); // space id → last folder
     this.locKey = null; this.ctx = null; this.ctxKey = null;
     this.cache = new Map(); // ctxKey → { user, mrs, at, error }
     this.loading = false; this.selected = null; this.busy = new Map(); this.armed = null; this.armTimer = null;
     this.resolveSeq = 0; this.fetchSeq = 0; this.nextAt = 0; this.shown = [];
-    this.forceNext = false; // resolve and fetch at the next tick on screen (new settings, start)
-    this.skip = new Map(); // holdKey → the facts this instance does not have (gitlab.js FACTS)
-    this.filtering = false; this.picked = new Set(); // the status filter: open, and the words kept
+    this.forceNext = false;
+    this.skip = new Map(); // holdKey → the facts this instance does not have
+    this.filtering = false; this.picked = new Set();
     this.held = new Map(); // holdKey → { until, level }: no request before `until`, after a 429
-    this.refreshing = false; // a manual refresh is reading the settings
-    this.version = null; // the installed one
-    this.avatars = new AvatarCache(); // rows ask while drawing; tick() downloads
+    this.refreshing = false;
+    this.version = null;
+    this.avatars = new AvatarCache();
     if (checking()) { this.cfg = parseConfig(null); return; }
     // ponytail: resolves the folder a second time while the panel shows; share its ctx if that costs.
     new Probe().track(cx);
@@ -89,7 +88,6 @@ export class Panel {
     });
   }
 
-  // keys.json and the palette: "gitlab-reviews.<command>".
   command(c, cx) {
     if (c === "focus") this.handle.focus();
     else if (c === "refresh") this.refresh(cx);
@@ -119,7 +117,6 @@ export class Panel {
     if (this.cfg.checkUpdates && Date.now() - checkedAt >= CHECK_EVERY) cx.spawn(() => this.checkUpdate().catch(() => {}));
   }
 
-  // A failed check waits as long as another; what it knew stays.
   async checkUpdate() {
     checkedAt = Date.now();
     setShared(KEY.update, { latest: await latestVersion(exec) });
@@ -130,7 +127,6 @@ export class Panel {
     return isNewer(latest, this.version) ? latest : null;
   }
 
-  // `ask`: GitHub again first (the command). Installing makes Herdr reload the mod.
   update(cx, ask = false) {
     if (updating) return;
     updating = true;
@@ -149,8 +145,7 @@ export class Panel {
     });
   }
 
-  // On screen: its layout block shows (visibility.js), or it is a pane of the shown tab, or an
-  // overlay (in neither the layout nor the panes).
+  // An overlay is in neither the layout nor the panes.
   isShown() {
     const inLayout = blockShown(layout(), isPanelBlock);
     if (inLayout === true) return true;
@@ -166,8 +161,7 @@ export class Panel {
     return true;
   }
 
-  // A refresh asked for (button, r, command): a file edited by hand is read again first.
-  // Dropped while a request runs; while GitLab's rate limit holds, it only says until when.
+  // The settings file may have been edited by hand: read it again first.
   refresh(cx) {
     if (!this.cfg || this.loading || this.refreshing) return;
     this.refreshing = true;
@@ -179,8 +173,7 @@ export class Panel {
     });
   }
 
-  // While the rate limit holds, a press only says until when: one toast at a time (a toast
-  // lasts 3 s), not one per press.
+  // One toast at a time (it lasts 3 s), not one per press.
   manualFetch(cx) {
     const hold = this.holdOf(this.ctx);
     if (!hold) { this.fetch(cx); return; }
@@ -194,7 +187,7 @@ export class Panel {
     return h && Date.now() < h.until ? h : null;
   }
 
-  // A 429: pause this instance (GitLab's Retry-After, else a growing delay). Returns the wait (s).
+  // Returns the wait in seconds.
   hold(ctx, cfg, r) {
     const k = holdKey(ctx), level = (this.held.get(k)?.level ?? 0) + 1;
     const wait = backoffSeconds(level, cfg.refreshSeconds, retryAfter(r));
@@ -202,7 +195,6 @@ export class Panel {
     return wait;
   }
 
-  // The focused folder → its repository, remote and GitLab host (only when it left the repo).
   follow(cx, force) {
     const loc = location({ spaces, panes, focused }, this.last);
     const key = `${loc.on ?? ""}:${loc.cwd ?? ""}`;
@@ -236,14 +228,12 @@ export class Panel {
 
   canFetch() { return Boolean(this.cfg && this.ctx && (this.cfg.scope === "all" || this.ctx.path) && !this.notGitlab()); }
 
-  // GitLab answered: its hosts count as GitLab's from now on (detect.js, the probe).
   confirm(cfg, ctx) {
     let known = addHost(knownHosts(), ctx.host);
     if (cfg.scope === "project") known = addHost(known, ctx.remote?.host);
     if (known !== knownHosts()) setShared(KEY.hosts, known);
   }
 
-  // Every automatic request goes through here: none while the instance's rate limit holds.
   fetch(cx) {
     if (!this.canFetch()) return;
     const hold = this.holdOf(this.ctx);
@@ -267,7 +257,6 @@ export class Panel {
     });
   }
 
-  // The merge facts, asked again without the fields the instance does not have.
   async askFacts(cfg, ctx, ask) {
     const k = holdKey(ctx), skip = this.skip.get(k) ?? new Set();
     const r = await ask(buildFactsQuery(cfg, skip)), missing = r.code === 0 ? [] : missingFields(r);
@@ -276,9 +265,7 @@ export class Panel {
     return ask(buildFactsQuery(cfg, this.skip.get(k)));
   }
 
-  // glab's answers → a cache entry. A failure keeps the last list, with the error beside it;
-  // without the facts the list still shows, its statuses told from what is known.
-  // wait: seconds of rate-limit pause (0: none).
+  // A failure keeps the last list, with the error beside it. wait: rate-limit pause in seconds.
   entryOf(r, facts, old, cfg, ctx, wait) {
     const at = Date.now();
     if (wait) return { ...old, error: pausedText(wait, at), at };
@@ -314,7 +301,7 @@ export class Panel {
       return;
     }
     if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }
-    if (what === "approve" && this.armed !== m.key) { this.arm(m.key, cx); return; } // as Kumi's kill: a second click within 4 s approves
+    if (what === "approve" && this.armed !== m.key) { this.arm(m.key, cx); return; }
     this.armed = null; this.armTimer?.cancel?.();
     this.busy.set(m.key, what);
     cx.spawn(async (cx) => {
@@ -343,7 +330,6 @@ export class Panel {
     cx.notify();
   }
 
-  // A command on the selected MR (keys.json "gitlab-reviews.act:approve"); refused ones are silent.
   actSelected(what, cx) {
     const m = this.shown.find((x) => x.key === this.selected);
     if (!m) return;
@@ -416,7 +402,6 @@ export class Panel {
       .when(Boolean(hint), (el) => el.child(div().text_size(11.5).child(hint)));
   }
 
-  // A small icon with a tooltip, and a count beside it.
   fact(t, id, icon, tone, tip, count = null) {
     const s = svg(ICON(icon)).size(12).flex_none().text_color(ink(t, tone));
     return h_flex().id(id).flex_none().gap(3).items_center().tooltip(tip)
@@ -460,7 +445,7 @@ export class Panel {
     const path = url ? this.avatars.path(url) : null;
     const who = m.authorName && m.authorName !== m.author ? `${m.authorName} (@${m.author})` : `@${m.author}`;
     const box = div().id(`glr-av-${m.key}`).size(AV).flex_none().rounded_full().tooltip(`Created by ${who}`);
-    const mine = this.view === "all" && m.roles.includes("author"); // All mixes yours with the others'
+    const mine = this.view === "all" && m.roles.includes("author");
     if (path) return box.when(mine, (el) => el.border_2().border_color(t.accent)).child(image(path).size(mine ? AV - 4 : AV).rounded_full());
     return box.flex().items_center().justify_center().bg(mine ? t.accent : t.raised).text_size(8.5).text_color(mine ? t.background : t.muted).child(initials(m.authorName, m.author));
   }
@@ -472,15 +457,12 @@ export class Panel {
       .child(div().flex_1().h(1).bg(t.border));
   }
 
-  // One child of the list per merge request (scroll_to_item counts children): a group's
-  // heading goes inside its first row's child.
+  // scroll_to_item counts children: a group's heading goes inside its first row's child.
   item(t, x, group) {
     const row = this.row(t, x);
     return group ? v_flex().child(this.heading(t, group)).child(row) : row;
   }
 
-  // Two lines: what it is, then where it stands. The mark (a bar, the background or both: a
-  // setting) carries the status color, the second line says it in a word.
   row(t, { m, r }) {
     const sel = this.selected === m.key, tone = r.primary.tone, mark = this.cfg?.statusMark ?? "bar";
     const color = tone === "off" ? t.border : toneColor(t, tone), bar = mark !== "fill";
@@ -511,7 +493,6 @@ export class Panel {
       .when(sel, (el) => el.child(this.more(t, m, r)));
   }
 
-  // The selected one: its other problems in words, its branches, its labels, its actions.
   more(t, m, r) {
     const rest = [...new Set(r.all.slice(1).map((s) => s.text))].filter((x) => x !== r.primary.text).join(" · ");
     return v_flex().gap(2).text_size(11.5).line_height("16px").text_color(t.muted)
@@ -527,7 +508,6 @@ export class Panel {
       .child(this.actions(t, m));
   }
 
-  // The statuses in the list, one chip each: a click keeps only the chosen ones.
   filters(t, items) {
     const kinds = new Map();
     for (const { r } of items) kinds.set(r.primary.text, { s: r.primary, n: (kinds.get(r.primary.text)?.n ?? 0) + 1 });
@@ -555,11 +535,11 @@ export class Panel {
     if (stop) return stop;
     if (!entry?.mrs) return entry?.error ? this.note(t, entry.error, errorHint(entry.error)) : this.note(t, "Loading merge requests…");
     const every = groupAll(inView(filterMrs(entry.mrs, cfg), this.view), entry.user), all = every.flatMap((g) => g.items);
-    for (const text of this.picked) if (!all.some((x) => x.r.primary.text === text)) this.picked.delete(text); // nothing has it any more
+    for (const text of this.picked) if (!all.some((x) => x.r.primary.text === text)) this.picked.delete(text);
     const groups = this.picked.size
       ? every.map((g) => ({ ...g, items: g.items.filter((x) => this.picked.has(x.r.primary.text)) })).filter((g) => g.items.length)
       : every;
-    this.shown = groups.flatMap((g) => g.items.map((x) => x.m)); // the keys' order: as drawn
+    this.shown = groups.flatMap((g) => g.items.map((x) => x.m));
     if (!this.shown.length) return this.note(t, EMPTY[this.view]);
     const items = groups.flatMap((g, gi) => g.items.map((x, i) => this.item(t, x, i === 0 ? { ...g, first: gi === 0 } : null)));
     return v_flex().flex_1().min_h(0)

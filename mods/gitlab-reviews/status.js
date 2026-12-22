@@ -1,15 +1,11 @@
-// A merge request → its status in a word, its other problems, and the group it belongs to (pure).
-
 // The order IS the priority: the first status that applies is the one shown.
 // [id, icon, tone, whose turn, label, explanation, explanation for a reviewer]
 // "my.*": your own part as a reviewer. Whatever only the author can do is never a reviewer's turn.
 const STATUS = [
-  // over, or already happening
   ["notOpen", "ban", "off", "others", "Closed", "It is no longer open."],
   ["mergeError", "alert", "bad", "you", "Merge error", "GitLab could not merge it: {error}"],
   ["rebasing", "loader", "busy", "gitlab", "Rebasing", "GitLab is rebasing it onto {target}."],
   ["train", "train", "busy", "gitlab", "Train", "Position {train}. It merges when its train pipeline passes."],
-  // your part as a reviewer
   ["my.draft", "pencil", "off", "others", "Draft", "{author} is still working on it."],
   ["my.again", "eye", "warn", "you", "Re-review", "{author} asks you to look again."],
   ["my.REVIEW_STARTED", "eye", "warn", "you", "Reviewing", "Your comments are not submitted yet."],
@@ -19,7 +15,6 @@ const STATUS = [
   ["my.REQUESTED_CHANGES", "diff", "off", "others", "Waiting", "Waiting for {author} to address your comments."],
   ["my.REVIEWED", "comment", "off", "others", "Waiting", "Waiting for {author} to answer."],
   ["my.APPROVED", "pass", "ok", "others", "Approved", "Nothing left for you to do."],
-  // the author can fix it
   ["conflict", "conflict", "bad", "you", "Conflicts", "It conflicts with {target}. Merge or rebase, then push.", "It conflicts with {target}."],
   ["changes", "diff", "warn", "you", "Changes", "{who} asked for changes."],
   ["ci.failed", "fail", "bad", "you", "CI failed", "The last pipeline failed."],
@@ -39,7 +34,6 @@ const STATUS = [
   ["reviewError", "alert", "warn", "you", "Review error", "The review by {who} ended in an error."],
   ["noReviewer", "invite", "warn", "you", "No reviewer", "{left} needed and nobody is asked."],
   ["draft", "pencil", "off", "you", "Draft", "Mark it as ready when you are done."],
-  // somebody else has to act
   ["blocked", "lock", "warn", "others", "Blocked", "The merge request it depends on has to merge first."],
   ["paths", "lock", "warn", "others", "Locked", "Someone locked files it changes."],
   ["lfs", "lock", "warn", "others", "Locked", "Someone locked LFS files it changes."],
@@ -48,7 +42,6 @@ const STATUS = [
   ["unapproved", "clock", "off", "others", "Unapproved", "{who} removed their approval."],
   ["waitReview", "clock", "off", "others", "Waiting", "Asked {who}."],
   ["moreApprovals", "person", "off", "others", "Approvals", "{left} still needed."],
-  // GitLab has to finish
   ["mergeTime", "clock", "busy", "gitlab", "Scheduled", "It cannot merge before {time}."],
   ["auto", "bolt", "busy", "gitlab", "Auto-merge", "It merges by itself once every check passes."],
   ["policyCi", "shield", "busy", "gitlab", "Policy CI", "The security policy's pipeline has to pass."],
@@ -69,7 +62,7 @@ const STATUS = [
 ].map(([id, icon, tone, turn, text, why, theirWhy = why], rank) => ({ id, icon, tone, turn, text, why, theirWhy, rank }));
 const BY_ID = Object.fromEntries(STATUS.map((s) => [s.id, s]));
 
-// GitLab's DetailedMergeStatus → a status id, or null when the other fields say more.
+// null: the other fields say more.
 const MERGE_STATUS = {
   UNCHECKED: "unchecked", CHECKING: "checking", MERGEABLE: "ready", COMMITS_STATUS: "commits", CI_MUST_PASS: null, CI_STILL_RUNNING: null,
   DISCUSSIONS_NOT_RESOLVED: "threads", DRAFT_STATUS: null, NOT_OPEN: "notOpen", NOT_APPROVED: null, BLOCKED_STATUS: "blocked",
@@ -77,7 +70,6 @@ const MERGE_STATUS = {
   NEED_REBASE: "rebase", APPROVALS_SYNCING: "syncing", LOCKED_PATHS: "paths", LOCKED_LFS_FILES: "lfs", MERGE_TIME: "mergeTime",
   SECURITY_POLICIES_VIOLATIONS: "policy", SECURITY_POLICY_PIPELINE_CHECK: "policyCi", TITLE_NOT_MATCHING: "title", REQUESTED_CHANGES: null,
 };
-// The review state behind a status that names reviewers.
 const WHO = { changes: "REQUESTED_CHANGES", reviewed: "REVIEWED", waitReview: "UNREVIEWED", reviewing: "REVIEW_STARTED", unapproved: "UNAPPROVED", reviewError: "REVIEW_FAILED" };
 
 export const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -93,8 +85,7 @@ function fill(text, m, id) {
   return text.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 }
 
-// Every status that applies to one of gitlab.js's rows, the first being the one to show:
-// { primary, others (worth an icon), all, group }. me: your username.
+// others: worth an icon on the row. me: your username.
 export function resolve(m, me) {
   const mine = m.reviewers.find((r) => r.username === me)?.state;
   const own = m.author === me || !mine; // an assignee owns it too
@@ -138,7 +129,6 @@ export function resolve(m, me) {
   };
 }
 
-// The pipeline's icon at the end of a row: quiet unless it passed, failed or runs.
 export function pipelineFact(status) {
   if (!status) return { icon: "none", tone: "off", tip: "No pipeline" };
   const tip = `Pipeline ${status.replace(/_/g, " ")}`;
@@ -156,7 +146,6 @@ function order(a, b) {
   return Number(b.r.primary.id === "ready") - Number(a.r.primary.id === "ready") || a.r.primary.rank - b.r.primary.rank || (a.r.group === "you" ? byDate : -byDate);
 }
 
-// Merge requests → [{ id, label, items: [{ m, r }] }] as drawn, without the empty groups.
 export function groupAll(mrs, me) {
   const items = mrs.map((m) => ({ m, r: resolve(m, me) }));
   return GROUPS.map(([id, label]) => ({ id, label, items: items.filter((x) => x.r.group === id).sort(order) })).filter((g) => g.items.length);

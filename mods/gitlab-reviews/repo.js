@@ -19,7 +19,6 @@ export function parseRemoteList(text) {
     .map(([name, url]) => ({ name, url })).filter((r, i, all) => all.findIndex((x) => x.name === r.name) === i);
 }
 
-// The remote to read: the configured name, else the only one, else the first that parses.
 export function pickRemote(remotes, wanted) {
   const usable = remotes.filter((r) => parseRemote(r.url));
   return usable.find((r) => r.name === wanted) ?? (usable.length ? usable[0] : null);
@@ -38,18 +37,14 @@ export async function findRemote(exec, repo, wanted, on) {
   return r ? { ...r, ...parseRemote(r.url) } : null;
 }
 
-// The tool's error: its "error:"/"fatal:" lines when it has some (git puts the cause there and
-// the advice after), else its last lines.
+// git puts the cause on its "error:"/"fatal:" lines and the advice after.
 function fail(r, what) {
   const lines = String(r.stderr || r.stdout || "").split("\n").map((s) => s.trim()).filter(Boolean);
   const key = lines.filter((l) => /^(error|fatal):/i.test(l)).map((l) => l.replace(/^(error|fatal):\s*/i, ""));
   return new Error(`${what}: ${(key.length ? key : lines.slice(-3)).join(" ") || `exit ${r.code}`}`);
 }
 
-// Checks out the MR's source branch. jj: fetch the bookmark, track it, `jj new` on it.
-// git: fetch it, switch to it (creating a tracking branch when absent). A fork's MR (source
-// project ≠ target project) comes from GitLab's refs/merge-requests/<iid>/head, into mr-<iid>.
-// Returns a short sentence of what was done. Throws with the tool's message.
+// A fork's branch is not in the target project: only refs/merge-requests/<iid>/head has it.
 export async function checkout(exec, repo, remote, mr, on) {
   const opts = { cwd: repo.root, on, timeout: 120_000 };
   const fork = mr.sourceProject && mr.sourceProject !== mr.project;

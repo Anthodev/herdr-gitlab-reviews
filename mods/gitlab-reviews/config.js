@@ -1,10 +1,9 @@
-// The file is <appHome>/data/gitlab-reviews.json. It never holds a credential: requests go
-// through the `glab` CLI, which keeps its own tokens (`glab auth login`).
+// The file never holds a credential: requests go through `glab`, which keeps its own tokens.
 
 export const MIN_REFRESH = 30;
 export const MAX_REFRESH = 3600;
 export const SCOPES = ["project", "all"];
-export const MARKS = ["bar", "fill", "both"]; // how a row shows its status color
+export const MARKS = ["bar", "fill", "both"];
 export const ACTION_KINDS = ["agent", "shell"];
 export const WHERE = ["terminal", "background"];
 
@@ -23,9 +22,9 @@ export const DEFAULTS = {
   scope: "project",
   includeDrafts: true,
   includeReviewRequests: true,
-  avatars: true, // authors' avatars, downloaded once each (avatar-cache.js)
+  avatars: true,
   statusMark: "bar",
-  checkUpdates: true, // of the mod itself (update.js)
+  checkUpdates: true,
   labels: [],
   excludeLabels: [],
   hostname: "",

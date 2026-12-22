@@ -119,7 +119,6 @@ test("parseTitle: draft marker, ticket, type and scope", () => {
 test("glabError, ago", () => {
   assert.match(glabError({ code: 1, stderr: "glab: 401 Unauthorized" }), /glab auth login`/);
   assert.equal(glabError({ code: 1, stderr: "401" }, "git.corp.io"), "glab is not logged in to git.corp.io: run `glab auth login --hostname git.corp.io`");
-  // glab missing: actions.js's own sentence, though it mentions `glab auth login`.
   assert.match(glabError({ code: 127, stderr: "`glab` was not found: install glab and run `glab auth login`" }, "gitlab.com"), /was not found/);
   assert.match(glabError({ code: 1, stderr: "403 Forbidden insufficient_scope" }), /scope `api`/);
   assert.equal(glabError({ code: 3, stderr: "" }), "glab failed (exit 3)");

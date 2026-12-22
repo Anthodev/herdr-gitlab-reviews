@@ -73,7 +73,7 @@ test("a folder is replaced by the release's, the old one kept aside", async () =
   await assert.rejects(access(join(mod, "gone.js")));
   assert.equal(await installed(join(home, "data/gitlab-reviews/update/previous")), "0.2.0");
   await writeMod(join(dir, "release/gitlab-reviews"), "0.3.0");
-  await install(exec, home, "0.3.0"); // a second one replaces the kept copy
+  await install(exec, home, "0.3.0");
 });
 
 test("a wrong checksum or version installs nothing", async () => {
@@ -83,11 +83,10 @@ test("a wrong checksum or version installs nothing", async () => {
   await rm(join(dir, "bin"), { recursive: true });
   await release("0.3.0", { holds: "0.2.9" });
   await assert.rejects(install(exec, home, "0.3.0"), /does not hold version/);
-  await assert.rejects(install(exec, home, "0.4.0")); // no such archive
+  await assert.rejects(install(exec, home, "0.4.0"));
   assert.equal(await installed(), "0.2.0");
 });
 
-// A repository tagged v0.3.0, with a clone at 0.2.0 linked as the mod.
 async function linked() {
   const origin = join(dir, "origin"), clone = join(dir, "clone");
   await mkdir(origin);

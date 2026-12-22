@@ -1,11 +1,10 @@
-// The mod's own updates, from its GitHub release tags (pure, `exec` injected). A pre-release is
-// never GitHub's "latest", so it is never offered.
+// A pre-release is never GitHub's "latest", so it is never offered.
 
 export const REPO = "https://github.com/Anthodev/herdr-gitlab-reviews";
-export const CHECK_EVERY = 6 * 3600_000; // ms
+export const CHECK_EVERY = 6 * 3600_000;
 export const releaseUrl = (version) => `${REPO}/releases/tag/v${version}`;
 
-// `current` may be a pre-release (X.Y.Z-rc.N), older than X.Y.Z; `latest` is X.Y.Z.
+// A pre-release (X.Y.Z-rc.N) is older than X.Y.Z.
 export function isNewer(latest, current) {
   const a = /^(\d+)\.(\d+)\.(\d+)$/.exec(latest ?? ""), b = /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(current ?? "");
   if (!a || !b) return false;
@@ -60,7 +59,6 @@ mv "$new/gitlab-reviews" "$mod" || { rm -rf "$mod"; mv "$work/previous" "$mod"; 
 rm -rf "$new"
 `;
 
-// `home`: Herdr's folder (appHome), on this computer whatever machine the space is on.
 export async function install(exec, home, version, repo = REPO) {
   const r = await exec("sh", ["-c", INSTALL, "sh", `${home}/mods/gitlab-reviews`, `${home}/data/gitlab-reviews/update`, version, repo], { timeout: 300_000 });
   if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").pop() || `exit ${r.code}`);

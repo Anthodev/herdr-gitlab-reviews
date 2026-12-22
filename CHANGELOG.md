@@ -11,6 +11,10 @@ with its linked short hash, under Features, Fixes or Maintenance.
 - feat(gitlab-reviews): two-line rows with a status in a word, grouped by whose turn it is, with a status filter and a choice of status color (bar, background or both)
 - feat(gitlab-reviews): offer the mod's new releases in the panel and install them on a click
 
+### Maintenance
+
+- docs(codebase): keep only the comments the code needs
+
 ## [0.2.0] - 2026-12-22
 
 ### Features

@@ -1,9 +1,8 @@
 // Herdr's image() reads only files under its own folder, and fetch() gives text, not bytes:
 // avatar-cache.js downloads with curl into data/gitlab-reviews/avatars/ and checks the bytes here.
 
-// GitLab's avatarUrl → an absolute http(s) URL, or null. A self-managed instance answers a
-// path ("/uploads/-/system/user/avatar/12/avatar.png?v=…"); Gravatar's are absolute. GitLab
-// resizes its own uploads on request (width), so a 48 px copy is asked (sharp at 2×).
+// A self-managed instance answers a path, Gravatar an absolute URL. GitLab resizes its own
+// uploads on request (width): 48 px is sharp at 2×.
 export function absoluteAvatar(url, host) {
   const u = String(url ?? "").trim();
   if (!u) return null;
@@ -28,8 +27,7 @@ export function avatarName(url) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, "0");
 }
 
-// The image format the bytes start with, as a file extension; null for anything else (a
-// sign-in page from a private instance, an error body).
+// The download may be a sign-in page or an error body: null unless the bytes are an image.
 export function imageExt(bytes) {
   const b = bytes ?? [];
   const at = (i, ...v) => v.every((x, k) => b[i + k] === x);

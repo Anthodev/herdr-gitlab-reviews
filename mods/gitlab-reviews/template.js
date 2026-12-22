@@ -20,7 +20,6 @@ export const PLACEHOLDER_HELP = Object.keys(PLACEHOLDERS).map((k) => `{${k}}`).j
 
 const RE = /\{(\w+)\}/g;
 
-// The prompt for an agent: {name} → its value; unknown names stay as written.
 export function fillPrompt(template, mr, ctx) {
   return String(template).replace(RE, (all, k) => (PLACEHOLDERS[k] ? String(PLACEHOLDERS[k][1](mr, ctx) ?? "") : all));
 }
@@ -34,7 +33,6 @@ export function envPairs(mr, ctx) {
   return Object.values(PLACEHOLDERS).map(([name, get]) => `${name}=${String(get(mr, ctx) ?? "").replace(/\0/g, "")}`);
 }
 
-// The argv that runs a shell action. In a terminal, the tab stays open on its output until Enter.
 export function shellArgv(template, mr, ctx, { keepOpen = true } = {}) {
   const script = fillShell(template);
   const body = keepOpen ? `${script}\nprintf '\\n[exit %s] Press Enter to close.' "$?"; read _` : script;

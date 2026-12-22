@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { isRateLimited, retryAfter, backoffSeconds, duration, rateLimitText, clock, pausedText, MAX_BACKOFF } from "../mods/gitlab-reviews/ratelimit.js";
 import { glabError } from "../mods/gitlab-reviews/gitlab.js";
 
-// What glab api prints for a 429, with and without its hint line.
 const hinted = { code: 1, stdout: "Retry later\n", stderr: "glab: HTTP 429\nglab: rate limited by throttle_authenticated_api, retry after 1m30s\n" };
 const bare = { code: 1, stdout: "Retry later\n", stderr: "glab: HTTP 429\n" };
 

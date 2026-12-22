@@ -6,7 +6,6 @@ const isPanel = (c) => c?.mod === "gitlab-reviews" && c.props?.part !== "probe";
 const panel = { id: "gitlab", type: "block", content: { mod: "gitlab-reviews" } };
 const probe = { id: "gitlab-probe", type: "block", content: { mod: "gitlab-reviews", props: { part: "probe" } }, size: { px: 0 } };
 const files = { id: "files", type: "block", content: { mod: "roundup-files" } };
-// Kumi's shape: a hidden-able column holding a stack.
 const kumi = (active, hidden) => ({
   id: "root", type: "row", children: [
     { id: "main", type: "block", content: { tab: "active" } },

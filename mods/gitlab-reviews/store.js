@@ -6,13 +6,12 @@ export const NAME = "gitlab-reviews";
 export const ICON = (name) => `mods/${NAME}/${name}.svg`;
 
 export const KEY = {
-  rev: `${NAME}.rev`, // changes when the settings were saved
-  stale: `${NAME}.stale`, // changes when a dialog changed an MR (comment): panels fetch again
-  // { gitlab, host, path, root }: whether the focused folder's repository is on GitLab, published
-  // by the probe (a 0-px copy with props { part: "probe" }) and any started panel, for other mods (a toolbar's icon).
+  rev: `${NAME}.rev`,
+  stale: `${NAME}.stale`, // a dialog changed an MR: panels fetch again
+  // { gitlab, host, path, root } of the focused folder, for other mods (a toolbar's icon).
   here: `${NAME}.here`,
-  hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for (shared, saved)
-  update: `${NAME}.update`, // { latest }: the latest release's version
+  hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for
+  update: `${NAME}.update`,
 };
 
 /** @returns {string[]} */

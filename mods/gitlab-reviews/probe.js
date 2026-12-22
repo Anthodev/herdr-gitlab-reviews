@@ -1,5 +1,4 @@
 // A 0-px probe publishes the focused repository’s GitLab status for other mods.
-// It runs even if the panel has never been shown; a started panel publishes the same (track()).
 
 import { div } from "gpui-kit";
 import { exec, spaces, panes, focused, window, shared, setShared, nextCommand, checking } from "herdr";
@@ -19,9 +18,8 @@ export class Probe {
     cx.spawn(async () => { for (;;) await nextCommand(); });
   }
 
-  // Also run by the panel, so a layout without a probe block gets KEY.here once the panel started.
   track(cx) {
-    this.last = new Map(); // space id → last folder (location.js)
+    this.last = new Map(); // space id → last folder
     this.locKey = null; this.here = null; this.seq = 0; this.cfg = null;
     this.later = new Map(); // host → { at, verdict }: not asked again before `at`; meanwhile `verdict`
     this.asking = new Set();
@@ -40,7 +38,7 @@ export class Probe {
     const rev = shared(KEY.rev) ?? 0;
     if (rev !== this.rev) { this.rev = rev; this.reload(cx); return; }
     this.follow(cx, false);
-    this.publish(cx); // the panel may have confirmed the host meanwhile
+    this.publish(cx);
   }
 
   follow(cx, force) {
@@ -66,7 +64,7 @@ export class Probe {
     const wait = this.later.get(host);
     if (wait && Date.now() < wait.at) return wait.verdict;
     this.ask(host, h.on, cx);
-    return null; // being asked
+    return null;
   }
 
   // Sets shared(KEY.here) when it changed: setting it redraws every mod.

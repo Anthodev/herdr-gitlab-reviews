@@ -3,7 +3,6 @@ import { h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { ICON } from "./store.js";
 
-// theme() as the builders' color type (herdr.d.ts types its values as plain strings).
 /** @returns {Record<string, any>} */
 export const colors = () => theme();
 
@@ -58,7 +57,7 @@ export function iconButton(t, id, icon, tip, onClick, { active = false, spin = f
     .when(Boolean(armed), (el) => el.child("?"));
 }
 
-// A segmented control: items [[id, label, count?]], the chosen id, pick(id, cx).
+// items: [[id, label, count?]]
 export function segmented(t, prefix, items, chosen, pick) {
   return h_flex().flex_none().h(24).p(2).gap(2).items_center().rounded(7).bg(t.raised).children(items.map(([id, label, count]) => {
     const on = chosen === id;

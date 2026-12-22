@@ -1,5 +1,4 @@
 // Queue avatar downloads while drawing; only the panel tick starts them.
-// Failed URLs are not retried until the app restarts.
 
 import { exec, appHome, checking } from "herdr";
 import * as fs from "fs/promises";
@@ -14,9 +13,9 @@ export class AvatarCache {
   constructor() {
     this.files = null; // name → file name, once the folder was read
     this.reading = false;
-    this.failed = new Set(); // names
-    this.wanted = new Map(); // name → url, asked by a drawing
-    this.running = new Set(); // names
+    this.failed = new Set();
+    this.wanted = new Map(); // name → url
+    this.running = new Set();
   }
 
   path(url) {

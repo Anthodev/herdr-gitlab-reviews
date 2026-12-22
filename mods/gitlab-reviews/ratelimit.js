@@ -1,7 +1,7 @@
 // glab prints the HTTP 429 error and may add a retry hint in Go duration format.
 // It does not retry on its own.
 
-export const MAX_BACKOFF = 30 * 60; // s, when GitLab didn't say how long
+export const MAX_BACKOFF = 30 * 60; // s
 
 const LIMITED = /\bHTTP 429\b|\b429 Too Many Requests\b|\brate limited\b|^Retry later\b/im;
 
@@ -14,9 +14,7 @@ export function retryAfter(r) {
   return Math.ceil(n(m[1]) * 3600 + n(m[2]) * 60 + n(m[3]));
 }
 
-// Seconds to wait after the level-th 429 in a row (1, 2, …): what GitLab asked for (at least
-// 30 s, at most a day), else twice the refresh delay (at least a minute), doubling each time,
-// up to MAX_BACKOFF.
+// Seconds to wait after the level-th 429 in a row.
 export function backoffSeconds(level, refreshSeconds, asked) {
   if (asked !== null && asked !== undefined) return Math.min(Math.max(asked + 1, 30), 86_400);
   return Math.min(MAX_BACKOFF, Math.max(refreshSeconds, 60) * 2 ** Math.max(1, level));

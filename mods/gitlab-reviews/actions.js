@@ -33,8 +33,7 @@ export async function addNote(cfg, ctx, mr, body) {
   if (r.code !== 0) throw new Error(glabError(r, ctx.host));
 }
 
-// Some agents don't read a bare last argument as their first message (Herdr's quick-actions
-// knows of Antigravity's -i).
+// Some agents don't read a bare last argument as their first message (Antigravity needs -i).
 const PROMPT_FLAG = { agy: "-i" };
 function agentStart(argv, task) {
   const prog = String(argv?.[0] ?? "").split(/[\\/]/).pop().replace(/\.(exe|cmd|bat|ps1)$/i, "").toLowerCase();

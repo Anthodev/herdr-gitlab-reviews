@@ -2,7 +2,7 @@ import { findRepo, findRemote } from "./repo.js";
 
 export const NOT_GITLAB = ["github.com", "bitbucket.org", "codeberg.org", "git.sr.ht", "gitea.com", "dev.azure.com", "ssh.dev.azure.com", "vs-ssh.visualstudio.com", "source.developers.google.com"];
 
-// What the name tells: true (GitLab), false (not GitLab), null (ask GitLab's API through glab).
+// true: GitLab, false: not GitLab, null: unknown, ask its API.
 export function hostVerdict(host, cfg, known = []) {
   const h = String(host ?? "").toLowerCase();
   if (!h) return false;
@@ -20,8 +20,7 @@ export function isVersionAnswer(r) {
   try { return typeof JSON.parse(r.stdout)?.version === "string"; } catch { return false; }
 }
 
-// A folder → { root, vcs, remote, host, path, on }; root and remote null outside a repository
-// or without a parsable remote. host: the settings' hostname, else the remote's.
+// root and remote are null outside a repository or without a parsable remote.
 export async function resolveHere(exec, cfg, loc) {
   const repo = await findRepo(exec, loc.cwd, loc.on);
   const remote = repo ? await findRemote(exec, repo, cfg.remote, loc.on) : null;

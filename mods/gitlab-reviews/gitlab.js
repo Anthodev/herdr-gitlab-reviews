@@ -3,7 +3,6 @@ import { isRateLimited, rateLimitText } from "./ratelimit.js";
 export const VIEWS = [["all", "All"], ["created", "Created"], ["assigned", "Assigned"]];
 export const PAGE = 50;
 
-// A git remote URL → { host, path } (path: "group/sub/project"), or null.
 // git@host:group/proj.git · ssh://git@host:2222/group/proj.git · https://host/group/proj(.git)
 export function parseRemote(url) {
   const u = String(url ?? "").trim();
@@ -55,13 +54,10 @@ function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "")
 }
 
 export const buildQuery = (cfg) => listsQuery(cfg, MR_FIELDS, MY_REVIEW_NOTES);
-// skip: the fields this instance does not have (missingFields).
 export const buildFactsQuery = (cfg, skip = new Set()) => listsQuery(cfg, `iid project { fullPath } ${FACTS.filter((f) => !skip.has(f)).join(" ")}`);
 
-// The facts GitLab said it does not know, from its answer to buildFactsQuery.
 export const missingFields = (r) => FACTS.filter((f) => `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.includes(`Field '${f}' doesn't exist`));
 
-// argv for `glab api graphql`: every -f field other than query is a GraphQL variable.
 export function graphqlArgs(host, query, vars = {}) {
   const a = ["api", "graphql"];
   if (host) a.push("--hostname", host);
@@ -93,7 +89,6 @@ function askedAgain(n, me) {
 
 const keyOf = (n) => `${n.project?.fullPath ?? "?"}!${n.iid}`;
 
-// One GraphQL node → a row. role: "author" | "assignee" | "reviewer".
 export function normalizeMr(n, role, me) {
   const approvedBy = (n.approvedBy?.nodes ?? []).map((u) => u.username);
   return {
@@ -111,14 +106,14 @@ export function normalizeMr(n, role, me) {
     sourceProject: n.sourceProject?.fullPath ?? n.project?.fullPath ?? "",
     author: n.author?.username ?? "",
     authorName: n.author?.name ?? n.author?.username ?? "",
-    authorAvatar: n.author?.avatarUrl ?? null, // may be a path: avatar.js absoluteAvatar
+    authorAvatar: n.author?.avatarUrl ?? null, // may be a path
     labels: (n.labels?.nodes ?? []).map((l) => ({ title: l.title, color: l.color ?? null, textColor: l.textColor ?? null })),
     pipeline: n.headPipeline?.status ? String(n.headPipeline.status).toLowerCase() : null,
     approvedBy,
     approvedByMe: Boolean(me) && approvedBy.includes(me),
     reviewers: (n.reviewers?.nodes ?? []).map((r) => ({ username: r.username, state: r.mergeRequestInteraction?.reviewState ?? "UNREVIEWED" })),
     again: askedAgain(n, me),
-    mergeStatus: n.detailedMergeStatus ?? null, // null: the facts are missing (FACTS)
+    mergeStatus: n.detailedMergeStatus ?? null, // null: the facts are missing
     mergeError: n.mergeError || null,
     mergeAfter: n.mergeAfter ?? null,
     autoMerge: Boolean(n.autoMergeEnabled),
@@ -154,8 +149,7 @@ export function fromResponse(json, facts = null) {
   return { user: me, mrs };
 }
 
-// "Draft: ABC-12 | feat: [api] add x" → { ticket: "ABC-12", scope: "api", text: "add x" }: the row
-// shows the ticket beside the number, and the status already says Draft.
+// "Draft: ABC-12 | feat: [api] add x" → { ticket: "ABC-12", scope: "api", text: "add x" }
 export function parseTitle(m) {
   let rest = m.title;
   const take = (re) => {
