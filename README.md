@@ -71,6 +71,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   follows the merge request's squash and branch deletion options, and is refused if commits were
   pushed since the last refresh. Two settings go further: Merge can wait for a pipeline that passed
   (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). A comment is a plain note on the merge request, not on a line.
+  Typing `@` in it suggests the project's users: `↑` `↓` to move, `Enter`, `Tab` or a click to pick,
+  `Esc` to close the list.
 - **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
 - **Resizable windows.** Drag the bottom right corner of the description, the comment dialog or the
   settings: each keeps its size. Double-click the corner for the default size.
@@ -302,11 +304,12 @@ usable directly. Actions run in the repository's root when there is one.
 
 ## Privacy
 
-The mod keeps no token. It runs `glab api graphql` for the lists, `glab api -X POST` on
+The mod keeps no token. It runs `glab api graphql` for the lists and for the users an `@` in a
+comment suggests (what you type after it is the search), `glab api -X POST` on
 `…/approve`, `…/unapprove` and `…/notes` and `-X PUT` on `…/merge` for the actions, a plain
 `glab api` for a description you open, with `resolveOnApprove` on a read of `…/discussions` and
 `-X PUT` on each open thread when you approve, and `git` and `jj` in your repository.
-With `avatars` on, it also downloads each author's avatar once with `curl`, without your token,
+With `avatars` on, it also downloads each author's and suggested user's avatar once with `curl`, without your token,
 from GitLab or from Gravatar where GitLab points, into
 `~/.config/herdr-app/data/gitlab-reviews/avatars/`. With `checkUpdates` on, it asks github.com when
 Herdr opens, then every 6 hours, which release of the mod is the latest, without any credential. Nothing else leaves your machine, and the

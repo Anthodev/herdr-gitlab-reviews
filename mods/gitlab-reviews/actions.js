@@ -1,6 +1,6 @@
 import { exec, hc, run, notify, window, knownAgents, agents, terminals } from "herdr";
 import { randomUUID } from "crypto";
-import { approveArgs, mergeArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, openThreadIds, THREADS_PAGE, glabError } from "./gitlab.js";
+import { approveArgs, mergeArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, openThreadIds, usersArgs, usersFrom, THREADS_PAGE, glabError } from "./gitlab.js";
 import { fillPrompt, shellArgv } from "./template.js";
 import { program, canResume, sessionKey, startArgv, resumeArgv, savedArgv, liveTerminal } from "./sessions.js";
 
@@ -61,6 +61,12 @@ export async function readDescription(cfg, ctx, mr) {
 export async function addNote(cfg, ctx, mr, body) {
   const r = await glab(cfg, noteArgs(ctx.host, mr, body), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
   if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+}
+
+export async function findUsers(cfg, ctx, project, search) {
+  const r = await glab(cfg, usersArgs(ctx.host, project, search), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 15_000 });
+  if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+  return usersFrom(JSON.parse(r.stdout), search);
 }
 
 // Some agents don't read a bare last argument as their first message (Antigravity needs -i).

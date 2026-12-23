@@ -118,6 +118,26 @@ export function noteArgs(host, mr, body) {
   return a;
 }
 
+// Not REST's projects/:id/users: under 3 letters it finds exact names only.
+export const usersArgs = (host, project, search) => graphqlArgs(host,
+  "query($project: ID!, $search: String) { project(fullPath: $project) { autocompleteUsers(search: $search) { username name avatarUrl } } }",
+  { project, search });
+
+/** Five users at most, the ones whose name starts with the search first. */
+export function usersFrom(json, search) {
+  const s = search.toLowerCase(), first = (u) => [u.username, u.name].some((x) => String(x ?? "").toLowerCase().startsWith(s));
+  const users = json?.data?.project?.autocompleteUsers ?? [];
+  return [...users.filter(first), ...users.filter((u) => !first(u))].slice(0, 5);
+}
+
+/** The "@name" being typed right before the caret, or null. An email's @ is not one. */
+export function mentionAt(text, caret) {
+  const m = /(?<![\p{L}\p{N}_@.\/+-])@([\p{L}\p{N}_.-]*)$/u.exec(text.slice(0, caret));
+  return m && { start: m.index, end: caret, search: m[1] };
+}
+
+export const fitsSearch = (u, search) => [u.username, u.name].some((s) => String(s ?? "").toLowerCase().includes(search.toLowerCase()));
+
 // You reviewed it and its author asks again: a new review request resets your state.
 function askedAgain(n, me) {
   return (n.reviewers?.nodes ?? []).some((r) => r.username === me && r.mergeRequestInteraction?.reviewState === "UNREVIEWED")

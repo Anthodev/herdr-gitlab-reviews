@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, openThreadIds, noteArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
+import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, openThreadIds, noteArgs, usersArgs, usersFrom, mentionAt, fitsSearch, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
 
 test("parseRemote: ssh, scp, https, ports, subgroups", () => {
   assert.deepEqual(parseRemote("git@gitlab.com:group/proj.git"), { host: "gitlab.com", path: "group/proj" });
@@ -31,6 +31,21 @@ test("argv builders", () => {
   assert.deepEqual(noteArgs("h", mr, "@file hi").slice(-3), ["projects/g%2Fsub%2Fp/merge_requests/7/notes", "-f", "body=@file hi"]);
   assert.deepEqual(mergeArgs("h", { ...mr, sha: "abc" }), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/merge", "-f", "sha=abc"]);
   assert.deepEqual(mrArgs("", mr), ["api", "projects/g%2Fsub%2Fp/merge_requests/7"]);
+});
+
+test("mentions: the @name before the caret, and its search", () => {
+  const at = (s) => mentionAt(s.replace("|", ""), s.indexOf("|"));
+  assert.deepEqual(at("hi @lor| there"), { start: 3, end: 7, search: "lor" });
+  assert.deepEqual(at("@|"), { start: 0, end: 1, search: "" });
+  assert.deepEqual(at("a\n(@a.marc|)"), { start: 3, end: 10, search: "a.marc" });
+  assert.equal(at("é😀 @él|").start, 4); // UTF-16 offsets, as the text field's
+  for (const s of ["me@corp|", "@lor |", "|@lor", "@@a|", "x/@a|"]) assert.equal(at(s), null, s);
+  assert.deepEqual(usersArgs("h", "g/p", "@é").slice(-4), ["-f", "project=g/p", "-f", "search=@é"]);
+  const found = ["alexis", "a.lo", "lorris", "b.lo", "c.lo", "d.lo"].map((username) => ({ username, name: username }));
+  assert.deepEqual(usersFrom({ data: { project: { autocompleteUsers: found } } }, "LO").map((u) => u.username), ["lorris", "alexis", "a.lo", "b.lo", "c.lo"]);
+  assert.deepEqual(usersFrom({ data: { project: null } }, "lo"), []);
+  assert.ok(fitsSearch({ username: "lorris_prieur", name: "Lorris" }, "PRI"));
+  assert.ok(!fitsSearch({ username: "edouard", name: "Edouard" }, "lor"));
 });
 
 test("canMergeNow: the pipeline the settings ask for", () => {
