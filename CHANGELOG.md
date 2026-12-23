@@ -26,6 +26,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 ### Fixes
 
 - fix(gitlab-reviews): say when approving finds no open thread to resolve ([21494cdc](https://github.com/Anthodev/herdr-gitlab-reviews/commit/21494cdc1d6e164eb218768121215339a5ca8b58))
+- fix(gitlab-reviews): ask to confirm before removing your approval ([3f851dfa](https://github.com/Anthodev/herdr-gitlab-reviews/commit/3f851dfa0ac2176f764a0189d3e9936b428c75ab))
 
 ### Maintenance
 
