@@ -4,28 +4,34 @@ All notable changes to this mod. A release's notes are its section below, taken 
 commit by `scripts/release-notes.mjs`: write the section, then tag. Each entry is a commit's title
 with its linked short hash, under Features, Fixes or Maintenance.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-23
 
 ### Features
 
-- feat(gitlab-reviews): two-line rows with a status in a word, grouped by whose turn it is, with a status filter and a choice of status color (bar, background or both)
-- feat(gitlab-reviews): offer the mod's new releases in the panel and install them on a click
-- feat(gitlab-reviews): choose each custom action's icon among Tabler's outline icons
-- feat(gitlab-reviews): let an agent action resume the merge request's session with a follow-up message
-- feat(gitlab-reviews): choose which buttons an unfolded merge request shows
-- feat(gitlab-reviews): merge a merge request after a second click, and read its description in a floating window
-- feat(gitlab-reviews): reorder a merge request's buttons, each custom action included, and hide a custom action, in the settings, by drag and drop or with arrows
-- feat(gitlab-reviews): publish the panel button's icon, in color on GitLab, for Kumi
-- feat(gitlab-reviews): choose whether others' merge requests show the Merge button
-- feat(gitlab-reviews): choose whether a custom action shows on your merge requests, others' or all
-- feat(gitlab-reviews): list the merge requests you approved in their own group, last, instead of Waiting on others
-- feat(gitlab-reviews): resize the description window, the comment dialog and the settings from their corner, and keep each size
-- feat(gitlab-reviews): choose whether approving resolves all the threads, and which pipeline state Merge asks for
-- feat(gitlab-reviews): sort the settings into tabs: List, Buttons, Custom actions and General
+- feat(gitlab-reviews): two-line rows with a status in a word, grouped by whose turn it is, with a status filter and a choice of status color (bar, background or both) ([f1058896](https://github.com/Anthodev/herdr-gitlab-reviews/commit/f105889622b7e36500447106a6e15547dd23f1fa))
+- feat(gitlab-reviews): offer the mod's new releases in the panel and install them on a click ([43b415e0](https://github.com/Anthodev/herdr-gitlab-reviews/commit/43b415e004a08c2a7d30b016b5821e83a4c36596))
+- feat(gitlab-reviews): choose each custom action's icon among Tabler's outline icons ([f1bce8a7](https://github.com/Anthodev/herdr-gitlab-reviews/commit/f1bce8a70a9893846c4e173a47bcaced11b8d80f))
+- feat(gitlab-reviews): let an agent action resume the merge request's session with a follow-up message ([61dcfe88](https://github.com/Anthodev/herdr-gitlab-reviews/commit/61dcfe88d91fe96dc7f946208d154f429dff157e))
+- feat(gitlab-reviews): choose which buttons an unfolded merge request shows ([83552421](https://github.com/Anthodev/herdr-gitlab-reviews/commit/83552421039eb7b7383007ab78a6165bfd4cb309))
+- feat(gitlab-reviews): merge a merge request after a second click, and read its description in a floating window ([88653841](https://github.com/Anthodev/herdr-gitlab-reviews/commit/88653841cdfef930742c5bce41cf18d6e0666ce7))
+- feat(gitlab-reviews): reorder a merge request's buttons, each custom action included, and hide a custom action, in the settings, by drag and drop or with arrows ([289578b7](https://github.com/Anthodev/herdr-gitlab-reviews/commit/289578b715d512c0168f64c588e92a9a602919da))
+- feat(gitlab-reviews): publish the panel button's icon, in color on GitLab, for Kumi ([e22e411f](https://github.com/Anthodev/herdr-gitlab-reviews/commit/e22e411f812e062b83ac8711ae3db26292e51cb1))
+- feat(gitlab-reviews): choose whether others' merge requests show the Merge button ([fad0cbce](https://github.com/Anthodev/herdr-gitlab-reviews/commit/fad0cbce7b3f585888a4d5b4d4957fc8b0d14a3d))
+- feat(gitlab-reviews): choose whether a custom action shows on your merge requests, others' or all ([483adbfa](https://github.com/Anthodev/herdr-gitlab-reviews/commit/483adbfa8bc2e8b6e9a36a3393c78c671c57a13b))
+- feat(gitlab-reviews): list the merge requests you approved in their own group, last, instead of Waiting on others ([983f28b6](https://github.com/Anthodev/herdr-gitlab-reviews/commit/983f28b6017b6d8bbbe9f1478dcbc52b28dcaf4e))
+- feat(gitlab-reviews): resize the description window, the comment dialog and the settings from their corner, and keep each size ([2c31511c](https://github.com/Anthodev/herdr-gitlab-reviews/commit/2c31511c302fb0b776ea9f91835ca4e10ecaec05))
+- feat(gitlab-reviews): choose whether approving resolves all the threads, and which pipeline state Merge asks for ([d88f956b](https://github.com/Anthodev/herdr-gitlab-reviews/commit/d88f956b04e205f54736da9613f4d8f49f872c9d))
+- feat(gitlab-reviews): sort the settings into tabs: List, Buttons, Custom actions and General ([f01ef5f3](https://github.com/Anthodev/herdr-gitlab-reviews/commit/f01ef5f3a5c046e417e19a54e125246e2c6ccbd0))
+
+### Fixes
+
+- fix(gitlab-reviews): say when approving finds no open thread to resolve ([21494cdc](https://github.com/Anthodev/herdr-gitlab-reviews/commit/21494cdc1d6e164eb218768121215339a5ca8b58))
 
 ### Maintenance
 
-- docs(codebase): keep only the comments the code needs
+- docs(codebase): keep only the comments the code needs ([db309612](https://github.com/Anthodev/herdr-gitlab-reviews/commit/db3096129b7ad02f3e52167ef239dbe4f7fed6a6))
+
+Full changelog: [v0.2.0...v0.3.0](https://github.com/Anthodev/herdr-gitlab-reviews/compare/v0.2.0...v0.3.0)
 
 ## [0.2.0] - 2026-12-22
 
