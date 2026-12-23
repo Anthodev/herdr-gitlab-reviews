@@ -4,6 +4,12 @@ All notable changes to this mod. A release's notes are its section below, taken 
 commit by `scripts/release-notes.mjs`: write the section, then tag. Each entry is a commit's title
 with its linked short hash, under Features, Fixes or Maintenance.
 
+## [Unreleased]
+
+### Features
+
+- feat(gitlab-reviews): suggest the project's users when you type @ in a comment ([21e00719](https://github.com/Anthodev/herdr-gitlab-reviews/commit/21e00719b7d22c9a685338d50ee46f0f8d140fdb))
+
 ## [0.3.0] - 2026-12-23
 
 ### Features
