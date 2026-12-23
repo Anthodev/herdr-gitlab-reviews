@@ -69,7 +69,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 - **Approve, unapprove, merge, comment.** Shown only when GitLab says you may. Approving and merging
   take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now,
   follows the merge request's squash and branch deletion options, and is refused if commits were
-  pushed since the last refresh. A comment is a plain note on the merge request, not on a line.
+  pushed since the last refresh. Two settings go further: Merge can wait for a pipeline that passed
+  (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). A comment is a plain note on the merge request, not on a line.
 - **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
 - **Resizable windows.** Drag the bottom right corner of the description, the comment dialog or the
   settings: each keeps its size. Double-click the corner for the default size.
@@ -233,6 +234,8 @@ The gear at the top of the panel opens the settings. They are saved to
 | `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
 | `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"description"`, `"comment"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
 | `mergeOthers` | `true` | show the Merge button on merge requests you didn't create; `false`: only on yours. The merge command still works |
+| `mergeCi` | `"any"` | the pipeline Merge asks for, command included: `"any"`: whatever its state; `"warnings"`: it passed, with or without warnings; `"passed"`: it passed without warnings. Without a pipeline, Merge stays available. It never bypasses GitLab: a project that requires a successful pipeline still refuses |
+| `resolveOnApprove` | `false` | approving also resolves all the merge request's open threads, the ones others opened included |
 | `buttonOrder` | as listed above, then the custom actions | order of these buttons; the ones left out come last |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |
@@ -300,7 +303,8 @@ usable directly. Actions run in the repository's root when there is one.
 
 The mod keeps no token. It runs `glab api graphql` for the lists, `glab api -X POST` on
 `…/approve`, `…/unapprove` and `…/notes` and `-X PUT` on `…/merge` for the actions, a plain
-`glab api` for a description you open, and `git` and `jj` in your repository.
+`glab api` for a description you open, with `resolveOnApprove` on a read of `…/discussions` and
+`-X PUT` on each open thread when you approve, and `git` and `jj` in your repository.
 With `avatars` on, it also downloads each author's avatar once with `curl`, without your token,
 from GitLab or from Gravatar where GitLab points, into
 `~/.config/herdr-app/data/gitlab-reviews/avatars/`. With `checkUpdates` on, it asks github.com when
@@ -319,7 +323,7 @@ session, never to a token: no setting of the mod can show them there.
   window is hidden; a refresh that came due meanwhile runs the second it shows again.
 - **Two requests per refresh.** One GraphQL query fetches the three lists, a second their merge
   facts (merge status, threads, approvals required): together they would exceed GitLab's limit per
-  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 245 and 104. A field the
+  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 248 and 104. A field the
   instance doesn't have is left out; if the second query fails, the list still shows and says its
   statuses are incomplete.
 - **Local commands on a repository change only.** Moving within a repository runs nothing;

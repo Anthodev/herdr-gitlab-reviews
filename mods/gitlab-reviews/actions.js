@@ -1,6 +1,6 @@
 import { exec, hc, run, notify, window, knownAgents, agents, terminals } from "herdr";
 import { randomUUID } from "crypto";
-import { approveArgs, mergeArgs, mrArgs, noteArgs, glabError } from "./gitlab.js";
+import { approveArgs, mergeArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, openThreadIds, THREADS_PAGE, glabError } from "./gitlab.js";
 import { fillPrompt, shellArgv } from "./template.js";
 import { program, canResume, sessionKey, startArgv, resumeArgv, savedArgv, liveTerminal } from "./sessions.js";
 
@@ -28,6 +28,23 @@ export async function openUrl(url) {
 export async function setApproval(cfg, ctx, mr, approve) {
   const r = await glab(cfg, approveArgs(ctx.host, mr, approve), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
   if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+}
+
+// Returns how many threads it resolved.
+export async function resolveThreads(cfg, ctx, mr) {
+  const ask = async (args) => {
+    const r = await glab(cfg, args, { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
+    if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+    return r.stdout;
+  };
+  const ids = [];
+  for (let page = 1; ; page++) {
+    const list = JSON.parse(await ask(discussionsArgs(ctx.host, mr, page)));
+    ids.push(...openThreadIds(list));
+    if (list.length < THREADS_PAGE) break;
+  }
+  for (const id of ids) await ask(resolveArgs(ctx.host, mr, id));
+  return ids.length;
 }
 
 export async function mergeMr(cfg, ctx, mr) {

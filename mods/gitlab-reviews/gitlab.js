@@ -2,6 +2,7 @@ import { isRateLimited, rateLimitText } from "./ratelimit.js";
 
 export const VIEWS = [["all", "All"], ["created", "Created"], ["assigned", "Assigned"]];
 export const PAGE = 50;
+export const THREADS_PAGE = 100;
 
 // git@host:group/proj.git · ssh://git@host:2222/group/proj.git · https://host/group/proj(.git)
 export function parseRemote(url) {
@@ -26,7 +27,7 @@ const MR_FIELDS = `
   sourceProject { fullPath }
   author { username name avatarUrl }
   labels { nodes { title color textColor } }
-  headPipeline { status }
+  headPipeline { status warnings }
   approvedBy { nodes { username } }
   reviewers { nodes { username mergeRequestInteraction { reviewState } } }
   userPermissions { canApprove createNote canMerge }`;
@@ -88,8 +89,26 @@ export function mrArgs(host, mr) {
   return a;
 }
 
+export function discussionsArgs(host, mr, page) {
+  const a = mrArgs(host, mr);
+  a.push(`${a.pop()}/discussions?per_page=${THREADS_PAGE}&page=${page}`);
+  return a;
+}
+
+export function resolveArgs(host, mr, id) {
+  const a = ["api", "-X", "PUT"];
+  if (host) a.push("--hostname", host);
+  a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}/discussions/${id}`, "-f", "resolved=true");
+  return a;
+}
+
+export const openThreadIds = (discussions) => discussions.filter((d) => d.notes?.some((n) => n.resolvable && !n.resolved)).map((d) => d.id);
+
+// policy: `mergeCi` in the settings. No pipeline: nothing to wait for.
+export const ciAllowsMerge = (m, policy) => policy === "any" || !m.pipeline || (m.pipeline === "success" && (policy === "warnings" || !m.pipelineWarnings));
+
 // UNCHECKED: GitLab checks it when asked to merge.
-export const canMergeNow = (m) => m.canMerge && Boolean(m.sha) && !m.autoMerge && m.train === null && ["MERGEABLE", "UNCHECKED"].includes(m.mergeStatus);
+export const canMergeNow = (m, policy = "any") => ciAllowsMerge(m, policy) && m.canMerge && Boolean(m.sha) && !m.autoMerge && m.train === null && ["MERGEABLE", "UNCHECKED"].includes(m.mergeStatus);
 
 // -f is a raw string (no @file reading).
 export function noteArgs(host, mr, body) {
@@ -127,6 +146,7 @@ export function normalizeMr(n, role, me) {
     authorAvatar: n.author?.avatarUrl ?? null, // may be a path
     labels: (n.labels?.nodes ?? []).map((l) => ({ title: l.title, color: l.color ?? null, textColor: l.textColor ?? null })),
     pipeline: n.headPipeline?.status ? String(n.headPipeline.status).toLowerCase() : null,
+    pipelineWarnings: Boolean(n.headPipeline?.warnings),
     approvedBy,
     approvedByMe: Boolean(me) && approvedBy.includes(me),
     reviewers: (n.reviewers?.nodes ?? []).map((r) => ({ username: r.username, state: r.mergeRequestInteraction?.reviewState ?? "UNREVIEWED" })),

@@ -30,6 +30,7 @@ export class SettingsDialog {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
     this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
     this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder; this.mergeOthers = c.mergeOthers;
+    this.mergeCi = c.mergeCi; this.resolveOnApprove = c.resolveOnApprove;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -95,6 +96,8 @@ export class SettingsDialog {
       checkUpdates: this.checkUpdates,
       hiddenButtons: [...this.hidden],
       mergeOthers: this.mergeOthers,
+      mergeCi: this.mergeCi,
+      resolveOnApprove: this.resolveOnApprove,
       buttonOrder: this.order,
       labels: labelList(this.labels.value()),
       excludeLabels: labelList(this.excludeLabels.value()),
@@ -245,6 +248,10 @@ export class SettingsDialog {
         .children(this.order.map((id, i) => this.buttonRow(t, id, i)))
         .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",
           toggle(t, "glr-s-merge-others", this.mergeOthers, (cx) => { this.mergeOthers = !this.mergeOthers; cx.notify(); })))
+        .child(this.row(t, "Merge when the pipeline is", "Passed: without warnings. Without a pipeline, you can always merge. GitLab's own rules still apply.",
+          segmented(t, "glr-s-merge-ci", [["any", "Any"], ["warnings", "Warnings"], ["passed", "Passed"]], this.mergeCi, (c, cx) => { this.mergeCi = c; cx.notify(); })))
+        .child(this.row(t, "Resolve all threads when approving", "Also the ones others opened.",
+          toggle(t, "glr-s-resolve-threads", this.resolveOnApprove, (cx) => { this.resolveOnApprove = !this.resolveOnApprove; cx.notify(); })))
         .child(this.section(t, "Instance"))
         .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
         .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))

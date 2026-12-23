@@ -6,6 +6,7 @@ export const MIN_REFRESH = 30;
 export const MAX_REFRESH = 3600;
 export const SCOPES = ["project", "all"];
 export const MARKS = ["bar", "fill", "both"];
+export const MERGE_CI = ["any", "warnings", "passed"];
 export const ACTION_KINDS = ["agent", "shell"];
 export const WHERE = ["terminal", "background"];
 export const SHOW_ON = ["all", "mine", "others"];
@@ -61,6 +62,8 @@ export const DEFAULTS = {
   checkUpdates: true,
   hiddenButtons: [],
   mergeOthers: true,
+  mergeCi: "any",
+  resolveOnApprove: false,
   buttonOrder: [],
   labels: [],
   excludeLabels: [],
@@ -124,6 +127,8 @@ export function normalizeConfig(raw) {
     checkUpdates: bool(c.checkUpdates, DEFAULTS.checkUpdates),
     hiddenButtons: keys.filter((k) => Array.isArray(c.hiddenButtons) && c.hiddenButtons.includes(k)),
     mergeOthers: bool(c.mergeOthers, DEFAULTS.mergeOthers),
+    mergeCi: MERGE_CI.includes(c.mergeCi) ? c.mergeCi : DEFAULTS.mergeCi,
+    resolveOnApprove: bool(c.resolveOnApprove, DEFAULTS.resolveOnApprove),
     buttonOrder: [...new Set([...order.filter((k) => keys.includes(k)), ...keys])],
     labels: labelList(c.labels),
     excludeLabels: labelList(c.excludeLabels),

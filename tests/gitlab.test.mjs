@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, noteArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
+import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, openThreadIds, noteArgs, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
 
 test("parseRemote: ssh, scp, https, ports, subgroups", () => {
   assert.deepEqual(parseRemote("git@gitlab.com:group/proj.git"), { host: "gitlab.com", path: "group/proj" });
@@ -19,7 +19,7 @@ test("buildQuery: projectPath only in the project scope, reviews optional", () =
   const a = buildQuery({ scope: "all", includeReviewRequests: false });
   assert.doesNotMatch(a, /projectPath/);
   assert.doesNotMatch(a, /reviewRequested/);
-  assert.match(a, /headPipeline \{ status \}/);
+  assert.match(a, /headPipeline \{ status warnings \}/);
 });
 
 test("argv builders", () => {
@@ -31,6 +31,26 @@ test("argv builders", () => {
   assert.deepEqual(noteArgs("h", mr, "@file hi").slice(-3), ["projects/g%2Fsub%2Fp/merge_requests/7/notes", "-f", "body=@file hi"]);
   assert.deepEqual(mergeArgs("h", { ...mr, sha: "abc" }), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/merge", "-f", "sha=abc"]);
   assert.deepEqual(mrArgs("", mr), ["api", "projects/g%2Fsub%2Fp/merge_requests/7"]);
+});
+
+test("canMergeNow: the pipeline the settings ask for", () => {
+  const can = (pipeline, pipelineWarnings = false) => ["any", "warnings", "passed"].map((p) =>
+    canMergeNow({ canMerge: true, sha: "a", autoMerge: false, train: null, mergeStatus: "MERGEABLE", pipeline, pipelineWarnings }, p));
+  assert.deepEqual(can("success"), [true, true, true]);
+  assert.deepEqual(can("success", true), [true, true, false]);
+  for (const s of ["failed", "running", "manual"]) assert.deepEqual(can(s, true), [true, false, false], s);
+  assert.deepEqual(can(null), [true, true, true], "no pipeline");
+});
+
+test("threads: only the open ones are resolved", () => {
+  const mr = { project: "g/p", iid: "7" };
+  assert.deepEqual(openThreadIds([
+    { id: "system", notes: [{ resolvable: false }] },
+    { id: "done", notes: [{ resolvable: true, resolved: true }] },
+    { id: "open", notes: [{ resolvable: true, resolved: false }, { resolvable: true, resolved: false }] },
+  ]), ["open"]);
+  assert.deepEqual(discussionsArgs("h", mr, 2), ["api", "--hostname", "h", "projects/g%2Fp/merge_requests/7/discussions?per_page=100&page=2"]);
+  assert.deepEqual(resolveArgs("h", mr, "abc"), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fp/merge_requests/7/discussions/abc", "-f", "resolved=true"]);
 });
 
 const node = (iid, extra = {}) => ({

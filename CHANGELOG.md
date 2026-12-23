@@ -20,6 +20,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 - feat(gitlab-reviews): choose whether a custom action shows on your merge requests, others' or all
 - feat(gitlab-reviews): list the merge requests you approved in their own group, last, instead of Waiting on others
 - feat(gitlab-reviews): resize the description window, the comment dialog and the settings from their corner, and keep each size
+- feat(gitlab-reviews): choose whether approving resolves all the threads, and which pipeline state Merge asks for
 
 ### Maintenance
 

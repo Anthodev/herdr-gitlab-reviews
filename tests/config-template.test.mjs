@@ -43,6 +43,10 @@ test("config: defaults, bounds, labels, actions", () => {
   assert.equal(normalizeConfig({ statusMark: "nope" }).statusMark, "bar");
   assert.deepEqual(c.hiddenButtons, []);
   assert.equal(c.mergeOthers, true);
+  assert.deepEqual([c.mergeCi, c.resolveOnApprove], ["any", false]);
+  assert.equal(normalizeConfig({ mergeCi: "nope" }).mergeCi, "any");
+  const strict = parseConfig(serializeConfig({ mergeCi: "passed", resolveOnApprove: true }));
+  assert.deepEqual([strict.mergeCi, strict.resolveOnApprove], ["passed", true]);
   assert.equal(parseConfig(serializeConfig({ mergeOthers: false })).mergeOthers, false);
   assert.deepEqual(normalizeConfig({ hiddenButtons: "copy" }).hiddenButtons, []);
   assert.deepEqual(parseConfig(serializeConfig({ hiddenButtons: ["copy", "nope", "open", "copy"] })).hiddenButtons, ["open", "copy"]);

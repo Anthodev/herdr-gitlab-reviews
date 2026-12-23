@@ -3,11 +3,11 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, knownHosts } from "./store.js";
 import { parseConfig, actionKey, actionShown } from "./config.js";
-import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, glabError, ago } from "./gitlab.js";
+import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, ciAllowsMerge, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
-import { glab, openUrl, setApproval, mergeMr, runCustom, toast, message } from "./actions.js";
+import { glab, openUrl, setApproval, resolveThreads, mergeMr, runCustom, toast, message } from "./actions.js";
 import { actionIcon } from "./icons.js";
 import { location } from "./location.js";
 import { blockShown } from "./visibility.js";
@@ -317,6 +317,7 @@ export class Panel {
         else if (what === "approve" || what === "unapprove") {
           await setApproval(cfg, ctx, m, what === "approve");
           toast(what === "approve" ? `!${m.iid} approved` : `!${m.iid} approval removed`, m.title, "success");
+          if (what === "approve" && cfg.resolveOnApprove) await this.resolveAll(cfg, ctx, m);
           this.fetch(cx);
         } else if (what === "merge") {
           await mergeMr(cfg, ctx, m);
@@ -336,6 +337,14 @@ export class Panel {
     });
   }
 
+  // Its own error: the approval itself went through.
+  async resolveAll(cfg, ctx, m) {
+    try {
+      const n = await resolveThreads(cfg, ctx, m);
+      if (n) toast(`!${m.iid}: ${plural(n, "thread")} resolved`, m.title, "success");
+    } catch (e) { toast(`!${m.iid} approved, but not all its threads are resolved`, message(e), "error"); }
+  }
+
   arm(key, cx) {
     this.armed = key;
     this.armTimer?.cancel?.();
@@ -348,7 +357,7 @@ export class Panel {
     if (!m) return;
     if (what === "checkout" && !this.canCheckout(m)) return;
     if ((what === "approve" && !m.canApprove) || (what === "comment" && !m.canComment) || (what === "unapprove" && !m.approvedByMe)) return;
-    if (what === "merge" && !canMergeNow(m)) return;
+    if (what === "merge" && !canMergeNow(m, this.cfg.mergeCi)) return;
     this.act(m, what, cx);
   }
 
@@ -441,12 +450,15 @@ export class Panel {
     const jj = this.ctx?.vcs === "jj";
     const verb = jj ? `jj new on bookmark ${m.branch}` : `Switch to ${m.branch}`;
     const checkoutTip = this.canCheckout(m) ? `${verb} (c)` : "Focus a terminal in this merge request's repository to check it out";
+    const andThreads = cfg?.resolveOnApprove ? " and resolve all its threads" : "";
     const approve = this.armed === `approve:${m.key}`
-      ? b("approve", "check", `Click again to approve !${m.iid}`, { armed: t.ansi3 })
-      : b("approve", "check", "Approve this merge request");
-    const ready = canMergeNow(m), merge = ready && this.armed === `merge:${m.key}`
+      ? b("approve", "check", `Click again to approve !${m.iid}${andThreads}`, { armed: t.ansi3 })
+      : b("approve", "check", `Approve this merge request${andThreads}`);
+    const policy = cfg?.mergeCi ?? "any", ready = canMergeNow(m, policy);
+    const notReady = ciAllowsMerge(m, policy) ? "GitLab can't merge it yet" : `Your settings wait for a pipeline that passed${policy === "passed" ? " without warnings" : ""}`;
+    const merge = ready && this.armed === `merge:${m.key}`
       ? b("merge", "merge", `Click again to merge !${m.iid} into ${m.target}`, { armed: t.ansi3 })
-      : b("merge", "merge", ready ? `Merge into ${m.target}` : "GitLab can't merge it yet", { disabled: !ready });
+      : b("merge", "merge", ready ? `Merge into ${m.target}` : notReady, { disabled: !ready });
     const approval = m.approvedByMe ? b("unapprove", "check", "Approved: remove your approval", { active: true }) : approve;
     const buttons = {
       open: [b("open", "external", "Open in the browser (Enter)")],
