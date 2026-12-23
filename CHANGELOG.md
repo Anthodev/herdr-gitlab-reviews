@@ -19,6 +19,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 - feat(gitlab-reviews): choose whether others' merge requests show the Merge button
 - feat(gitlab-reviews): choose whether a custom action shows on your merge requests, others' or all
 - feat(gitlab-reviews): list the merge requests you approved in their own group, last, instead of Waiting on others
+- feat(gitlab-reviews): resize the description window, the comment dialog and the settings from their corner, and keep each size
 
 ### Maintenance
 

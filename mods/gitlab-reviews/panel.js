@@ -287,7 +287,7 @@ export class Panel {
     try { localStorage.setItem("prefs", JSON.stringify({ view })); } catch { /* not kept */ }
   }
 
-  openSettings() { openOverlay({ mod: NAME, kind: "dialog", width: 620, height: 720, props: { dialog: "settings" } }); }
+  openSettings() { openOverlay({ mod: NAME, kind: "dialog", frame: "none", width: 1, height: 1, props: { dialog: "settings" } }); }
 
   canCheckout(m) {
     const c = this.ctx;
@@ -298,11 +298,11 @@ export class Panel {
     if (this.busy.has(m.key)) return;
     const ctx = this.ctx, cfg = this.cfg;
     if (what === "comment") {
-      openOverlay({ mod: NAME, kind: "dialog", width: 520, height: 320, props: { dialog: "comment", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
+      openOverlay({ mod: NAME, kind: "dialog", frame: "none", width: 1, height: 1, props: { dialog: "comment", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
       return;
     }
     if (what === "description") {
-      openOverlay({ mod: NAME, kind: "window", key: "glr-description", width: 640, height: 0.7, props: { dialog: "description", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
+      openOverlay({ mod: NAME, kind: "window", key: "glr-description", props: { dialog: "description", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
       return;
     }
     if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }

@@ -13,6 +13,7 @@ export const KEY = {
   button: `${NAME}.button`, // { icon, tint } for a toolbar's button (Kumi), or null: its default
   hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for
   update: `${NAME}.update`,
+  size: `${NAME}.size`, // .<dialog>: [width, height]; localStorage is per props, so per merge request
 };
 
 /** @returns {string[]} */

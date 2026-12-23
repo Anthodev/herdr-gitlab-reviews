@@ -71,6 +71,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   follows the merge request's squash and branch deletion options, and is refused if commits were
   pushed since the last refresh. A comment is a plain note on the merge request, not on a line.
 - **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
+- **Resizable windows.** Drag the bottom right corner of the description, the comment dialog or the
+  settings: each keeps its size. Double-click the corner for the default size.
   Images show as links.
 - **Custom actions.** Start an agent with a prompt, or run a shell command, for the selected merge
   request, with its number, branch or URL filled in. A "Review with an agent" action comes set up.
@@ -437,6 +439,7 @@ already exists fails: tags are never moved to make a run pass.
 | `icons.js` | a custom action's icon: name check, default, suggestions, search (pure) |
 | `actions.js` | browser, approve, merge, description, comment, custom actions |
 | `settings.js`, `comment.js`, `description.js` | the dialogs and the description window |
+| `resize.js`, `size.js` | the corner that resizes them, and its arithmetic (pure) |
 | `markdown.js` | a description prepared for the preview, and its links (pure) |
 | `visibility.js` | whether the panel's block is on screen, from the layout tree (pure) |
 | `ratelimit.js` | GitLab's 429 as glab reports it, and the wait after one (pure) |
