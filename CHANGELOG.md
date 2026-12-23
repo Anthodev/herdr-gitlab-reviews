@@ -18,6 +18,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 - feat(gitlab-reviews): publish the panel button's icon, in color on GitLab, for Kumi
 - feat(gitlab-reviews): choose whether others' merge requests show the Merge button
 - feat(gitlab-reviews): choose whether a custom action shows on your merge requests, others' or all
+- feat(gitlab-reviews): list the merge requests you approved in their own group, last, instead of Waiting on others
 
 ### Maintenance
 

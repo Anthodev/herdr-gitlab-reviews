@@ -40,7 +40,9 @@ test("the most actionable first", () => {
   assert.equal(ids(theirs({ conflicts: true }))[0], "my.UNREVIEWED", "a reviewer reviews first");
   assert.equal(ids(theirs({ again: true }))[0], "my.again");
   assert.equal(ids(theirs({ again: true, approvedByMe: true }))[0], "my.APPROVED");
-  assert.equal(resolve(theirs({ pipeline: "failed" }, "APPROVED"), "me").group, "others", "only the author fixes a pipeline");
+  assert.equal(resolve(theirs({ pipeline: "failed" }, "REVIEWED"), "me").group, "others", "only the author fixes a pipeline");
+  for (const o of [{ pipeline: "failed" }, { mergeError: "hook failed" }]) assert.equal(resolve(theirs(o, "APPROVED"), "me").group, "approved", "you approved it: you wait for nothing");
+  assert.equal(resolve(theirs({ train: 0 }, "APPROVED"), "me").group, "gitlab");
   assert.equal(resolve(mr({ pipeline: "failed" }), "me").group, "you");
 });
 

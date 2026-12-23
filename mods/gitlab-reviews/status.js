@@ -119,13 +119,16 @@ export function resolve(m, me) {
 
   const sorted = [...found].sort((a, b) => a.rank - b.rank);
   const turn = (s) => (!own && s.turn === "you" && !s.id.startsWith("my.") ? "others" : s.turn);
+  let group = turn(sorted[0]);
+  if (group === "others" && found.has(BY_ID["my.APPROVED"])) group = "approved";
+  if (m.draft) group = "draft";
   const all = sorted.map((s) => ({ id: s.id, icon: s.icon, tone: s.tone, rank: s.rank, text: s.text, why: fill(own ? s.why : s.theirWhy, m, s.id) }));
   return {
     primary: all[0],
     // The row's end already tells the threads and the pipeline.
     others: all.slice(1).filter((s) => s.id !== "threads" && !s.id.startsWith("ci.") && (["bad", "warn"].includes(s.tone) || s.id.endsWith("draft") || ["auto", "ready"].includes(s.id))),
     all,
-    group: m.draft ? "draft" : turn(sorted[0]),
+    group,
   };
 }
 
@@ -137,7 +140,7 @@ export function pipelineFact(status) {
   return { icon: s.icon, tone: ["bad", "busy"].includes(s.tone) ? s.tone : "off", tip };
 }
 
-export const GROUPS = [["you", "Needs you"], ["gitlab", "In progress"], ["others", "Waiting on others"], ["draft", "Drafts"]];
+export const GROUPS = [["you", "Needs you"], ["gitlab", "In progress"], ["others", "Waiting on others"], ["draft", "Drafts"], ["approved", "Approved"]];
 
 // Ready first (one click away), then by priority. What needs you: oldest first. The rest: latest first.
 // ponytail: by last update, not by when it became your turn (notes would tell).

@@ -53,8 +53,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   problems are icons beside it; every status explains itself in a tooltip. The status color is a bar
   on the left, the background, or both (a setting).
 - **Grouped by whose turn it is.** Needs you (what you can merge first, then by priority, oldest
-  first), In progress (GitLab is working on it), Waiting on others, and Drafts. A reviewer's turn
-  is their review; whatever only the author can fix is not.
+  first), In progress (GitLab is working on it), Waiting on others, Drafts, and Approved (the
+  others' you approved). A reviewer's turn is their review; whatever only the author can fix is not.
 - **Three views and a filter.** All, Created (yours, self-assigned too) and Assigned (what others
   created and waits on you, review requests included by a setting), with their counts. In All, the
   others' merge requests name their author and your avatar is ringed (your initials filled) in the accent color. The filter
