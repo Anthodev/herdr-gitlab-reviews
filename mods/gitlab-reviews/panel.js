@@ -307,7 +307,7 @@ export class Panel {
     }
     if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }
     const arming = `${what}:${m.key}`;
-    if ((what === "approve" || what === "merge") && this.armed !== arming) { this.arm(arming, cx); return; }
+    if (["approve", "unapprove", "merge"].includes(what) && this.armed !== arming) { this.arm(arming, cx); return; }
     this.armed = null; this.armTimer?.cancel?.();
     this.busy.set(m.key, what);
     cx.spawn(async (cx) => {
@@ -459,7 +459,10 @@ export class Panel {
     const merge = ready && this.armed === `merge:${m.key}`
       ? b("merge", "merge", `Click again to merge !${m.iid} into ${m.target}`, { armed: t.ansi3 })
       : b("merge", "merge", ready ? `Merge into ${m.target}` : notReady, { disabled: !ready });
-    const approval = m.approvedByMe ? b("unapprove", "check", "Approved: remove your approval", { active: true }) : approve;
+    const unapprove = this.armed === `unapprove:${m.key}`
+      ? b("unapprove", "check", `Click again to remove your approval of !${m.iid}`, { armed: t.ansi3 })
+      : b("unapprove", "check", "Approved: remove your approval", { active: true });
+    const approval = m.approvedByMe ? unapprove : approve;
     const buttons = {
       open: [b("open", "external", "Open in the browser (Enter)")],
       checkout: [b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })],

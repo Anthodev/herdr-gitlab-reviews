@@ -66,8 +66,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 - **Checkout.** In a jj repository: fetch the bookmark, track it and `jj new` on it. In a git one:
   fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
   comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).
-- **Approve, unapprove, merge, comment.** Shown only when GitLab says you may. Approving and merging
-  take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now,
+- **Approve, unapprove, merge, comment.** Shown only when GitLab says you may. Approving, removing
+  your approval and merging take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now,
   follows the merge request's squash and branch deletion options, and is refused if commits were
   pushed since the last refresh. Two settings go further: Merge can wait for a pipeline that passed
   (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). A comment is a plain note on the merge request, not on a line.
