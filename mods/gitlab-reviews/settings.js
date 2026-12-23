@@ -10,13 +10,14 @@ import { RESUMABLE } from "./sessions.js";
 import { button, iconButton, segmented, toggle, colors } from "./ui.js";
 
 const MAX_ICONS = 80;
+const TABS = [["list", "List"], ["buttons", "Buttons"], ["actions", "Custom actions"], ["general", "General"]];
 const BUTTON_LABELS = Object.fromEntries(BUTTONS);
 
 const field = (value, placeholder) => InputState.new({ value: value ?? "", placeholder });
 
 export class SettingsDialog {
   init(p, cx) {
-    this.p = p;
+    this.p = p; this.tab = "list";
     this.ready = false; this.saving = false; this.error = null; this.agents = [];
     this.icons = []; this.picker = null; this.drag = null;
     this.fill(parseConfig(null));
@@ -111,9 +112,9 @@ export class SettingsDialog {
   save(cx) {
     if (this.saving) return;
     const n = Number(this.refresh.value());
-    if (!Number.isFinite(n) || n < MIN_REFRESH || n > MAX_REFRESH) { this.error = `The refresh delay is in seconds, from ${MIN_REFRESH} to ${MAX_REFRESH}.`; return; }
+    if (!Number.isFinite(n) || n < MIN_REFRESH || n > MAX_REFRESH) { this.error = `The refresh delay is in seconds, from ${MIN_REFRESH} to ${MAX_REFRESH}.`; this.tab = "general"; return; }
     const incomplete = this.actions.filter((a) => !a.name.value().trim() || !a.command.value().trim()).length;
-    if (incomplete) { this.error = "Each custom action needs a name and a prompt or command (remove the empty ones)."; return; }
+    if (incomplete) { this.error = "Each custom action needs a name and a prompt or command (remove the empty ones)."; this.tab = "actions"; return; }
     this.saving = true; this.error = null;
     cx.spawn(async (cx) => {
       try { await saveConfig(this.collect()); toast("GitLab reviews", "Settings saved", "success"); closeOverlay(this.p.overlay); }
@@ -122,7 +123,7 @@ export class SettingsDialog {
   }
 
   input(t, state) {
-    return div().h(28).px(8).flex().items_center().rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background)
+    return div().w_full().h(28).px(8).flex().items_center().rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background)
       .child(Input.new(state).flex_1().h_full().text_size(12.5));
   }
 
@@ -131,7 +132,7 @@ export class SettingsDialog {
       .child(v_flex().flex_1().min_w(0).gap(1)
         .child(div().text_size(12.5).child(title))
         .when(Boolean(hint), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(hint))))
-      .child(div().flex_none().w(230).child(control));
+      .child(h_flex().flex_none().w(230).justify_end().child(control));
   }
 
   endDrag(cx, drop) {
@@ -173,7 +174,7 @@ export class SettingsDialog {
     return this.dropSpot(t, i, h_flex().gap(6).items_center().child(this.grip(t, i)).child(div().flex_1().min_w(0).child(row)));
   }
 
-  section(t, title) { return div().pt(10).pb(2).text_size(11).font_semibold().text_color(t.muted).child(title.toUpperCase()); }
+  section(t, title) { return div().pt(14).pb(4).text_size(11).font_semibold().text_color(t.muted).child(title.toUpperCase()); }
 
   iconPicker(t, a) {
     const query = this.picker.search.value(), found = searchIcons(this.icons, query, MAX_ICONS);
@@ -207,9 +208,6 @@ export class SettingsDialog {
       .when(a.kind === "shell", (el) => el.child(h_flex().gap(8).items_center().text_size(12).text_color(t.dim)
         .child(div().child("Run"))
         .child(segmented(t, `glr-s-where-${i}`, [["terminal", "In a new tab"], ["background", "In the background"]], a.where, (w, cx) => { a.where = w; cx.notify(); }))))
-      .child(h_flex().gap(8).items_center().text_size(12).text_color(t.dim)
-        .child(div().child("Show on"))
-        .child(segmented(t, `glr-s-show-${i}`, [["all", "All merge requests"], ["mine", "Mine"], ["others", "Others'"]], a.showOn, (s, cx) => { a.showOn = s; cx.notify(); })))
       .child(div().h(70).rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background).p(6)
         .child(Textarea.new(a.command).size_full().text_size(12.5)))
       .when(a.kind === "agent", (el) => el.child(h_flex().gap(8).items_center()
@@ -218,7 +216,67 @@ export class SettingsDialog {
           .child(div().text_size(11.5).text_color(t.dim).child(`The next clicks send the message below to the session this action started. With ${RESUMABLE.join(" and ")} only.`)))
         .child(toggle(t, `glr-s-resume-${i}`, a.resume, (cx) => { a.resume = !a.resume; cx.notify(); }))))
       .when(a.kind === "agent" && a.resume, (el) => el.child(div().h(52).rounded(6).border_1().border_color(t.input ?? t.border).bg(t.background).p(6)
-        .child(Textarea.new(a.followUp).size_full().text_size(12.5))));
+        .child(Textarea.new(a.followUp).size_full().text_size(12.5))))
+      .child(h_flex().gap(8).items_center().text_size(12).text_color(t.dim)
+        .child(div().child("Show on"))
+        .child(segmented(t, `glr-s-show-${i}`, [["all", "All merge requests"], ["mine", "Mine"], ["others", "Others'"]], a.showOn, (s, cx) => { a.showOn = s; cx.notify(); })));
+  }
+
+  listTab(t) {
+    return v_flex()
+      .child(this.section(t, "Merge requests shown"))
+      .child(this.row(t, "Merge requests of", "This project: the focused folder's remote. All: every project of the instance.",
+        segmented(t, "glr-s-scope", [["project", "This project"], ["all", "All projects"]], this.scope, (s, cx) => { this.scope = s; cx.notify(); })))
+      .child(this.row(t, "Show drafts", null, toggle(t, "glr-s-drafts", this.includeDrafts, (cx) => { this.includeDrafts = !this.includeDrafts; cx.notify(); })))
+      .child(this.row(t, "Review requests in Assigned", "Also list merge requests where you are a reviewer.",
+        toggle(t, "glr-s-reviews", this.includeReviewRequests, (cx) => { this.includeReviewRequests = !this.includeReviewRequests; cx.notify(); })))
+      .child(this.row(t, "Only these labels", "Comma-separated; empty: all.", this.input(t, this.labels)))
+      .child(this.row(t, "Hide these labels", "Comma-separated.", this.input(t, this.excludeLabels)))
+      .child(this.section(t, "Appearance"))
+      .child(this.row(t, "Status color", "How a merge request shows it: a bar on its left, its background, or both.",
+        segmented(t, "glr-s-mark", [["bar", "Bar"], ["fill", "Background"], ["both", "Both"]], this.statusMark, (m, cx) => { this.statusMark = m; cx.notify(); })))
+      .child(this.row(t, "Authors' avatars", "Downloaded once each from GitLab or Gravatar, without your token. Off: initials, no download.",
+        toggle(t, "glr-s-avatars", this.avatars, (cx) => { this.avatars = !this.avatars; cx.notify(); })));
+  }
+
+  buttonsTab(t) {
+    return v_flex()
+      .child(this.section(t, "Approve and merge"))
+      .child(this.row(t, "Resolve all threads when approving", "Also the ones others opened.",
+        toggle(t, "glr-s-resolve-threads", this.resolveOnApprove, (cx) => { this.resolveOnApprove = !this.resolveOnApprove; cx.notify(); })))
+      .child(this.row(t, "Merge when the pipeline is", "Passed: without warnings. Without a pipeline, you can always merge. GitLab's own rules still apply.",
+        segmented(t, "glr-s-merge-ci", [["any", "Any"], ["warnings", "Warnings"], ["passed", "Passed"]], this.mergeCi, (c, cx) => { this.mergeCi = c; cx.notify(); })))
+      .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",
+        toggle(t, "glr-s-merge-others", this.mergeOthers, (cx) => { this.mergeOthers = !this.mergeOthers; cx.notify(); })))
+      .child(this.section(t, "Shown buttons and their order"))
+      .child(div().pb(2).text_size(11.5).text_color(t.dim).child("Shown on an unfolded merge request, in this order: drag a row or use its arrows. Keys and commands work even when their button is hidden."))
+      .children(this.order.map((id, i) => this.buttonRow(t, id, i)));
+  }
+
+  actionsTab(t) {
+    return v_flex()
+      .child(div().pt(12).pb(8).text_size(11.5).text_color(t.dim).child(`Placeholders: ${PLACEHOLDER_HELP}. In a shell command they become quoted variables ("$MR_BRANCH"), so don't quote them again.`))
+      .child(v_flex().gap(8).children(this.actions.map((a, i) => this.actionCard(t, a, i))))
+      .child(h_flex().pt(8).child(button(t, "glr-s-add", "Add an action", "plus", (_e, cx) => { this.addAction(); cx.notify(); })));
+  }
+
+  generalTab(t) {
+    return v_flex()
+      .child(this.section(t, "GitLab"))
+      .child(this.row(t, "Refresh every (seconds)", "Only while the window is shown.", this.input(t, this.refresh)))
+      .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
+      .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))
+      .child(this.row(t, "glab command", "Name or full path.", this.input(t, this.glab)))
+      .child(this.section(t, "This mod"))
+      .child(this.row(t, "Check for updates", "Asks GitHub for the latest release when Herdr opens, then every 6 hours. Nothing is installed until you click Update.",
+        toggle(t, "glr-s-updates", this.checkUpdates, (cx) => { this.checkUpdates = !this.checkUpdates; cx.notify(); })));
+  }
+
+  tabBody(t) {
+    if (this.tab === "buttons") return this.buttonsTab(t);
+    if (this.tab === "actions") return this.actionsTab(t);
+    if (this.tab === "general") return this.generalTab(t);
+    return this.listTab(t);
   }
 
   render() {
@@ -229,40 +287,10 @@ export class SettingsDialog {
         .on_window_mouse_up("left", (_e, cx) => this.endDrag(cx, true)))
       .child(h_flex().h(44).flex_none().px(16).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("GitLab reviews — settings")))
-      .child(v_flex().id("glr-settings-body").flex_1().min_h(0).px(16).pb(12).overflow_y_scrollbar()
-        .child(this.section(t, "Listing"))
-        .child(this.row(t, "Refresh every (seconds)", "Only while the window is shown.", this.input(t, this.refresh)))
-        .child(this.row(t, "Merge requests of", "This project: the focused folder's remote. All: every project of the instance.",
-          segmented(t, "glr-s-scope", [["project", "This project"], ["all", "All projects"]], this.scope, (s, cx) => { this.scope = s; cx.notify(); })))
-        .child(this.row(t, "Show drafts", null, toggle(t, "glr-s-drafts", this.includeDrafts, (cx) => { this.includeDrafts = !this.includeDrafts; cx.notify(); })))
-        .child(this.row(t, "Review requests in Assigned", "Also list merge requests where you are a reviewer.",
-          toggle(t, "glr-s-reviews", this.includeReviewRequests, (cx) => { this.includeReviewRequests = !this.includeReviewRequests; cx.notify(); })))
-        .child(this.row(t, "Authors' avatars", "Downloaded once each from GitLab or Gravatar, without your token. Off: initials, no download.",
-          toggle(t, "glr-s-avatars", this.avatars, (cx) => { this.avatars = !this.avatars; cx.notify(); })))
-        .child(this.row(t, "Status color", "How a merge request shows it: a bar on its left, its background, or both.",
-          segmented(t, "glr-s-mark", [["bar", "Bar"], ["fill", "Background"], ["both", "Both"]], this.statusMark, (m, cx) => { this.statusMark = m; cx.notify(); })))
-        .child(this.row(t, "Only these labels", "Comma-separated; empty: all.", this.input(t, this.labels)))
-        .child(this.row(t, "Hide these labels", "Comma-separated.", this.input(t, this.excludeLabels)))
-        .child(this.section(t, "Merge request buttons"))
-        .child(div().pb(2).text_size(11.5).text_color(t.dim).child("Shown on an unfolded merge request, in this order: drag a row or use its arrows. Keys and commands work even when their button is hidden."))
-        .children(this.order.map((id, i) => this.buttonRow(t, id, i)))
-        .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",
-          toggle(t, "glr-s-merge-others", this.mergeOthers, (cx) => { this.mergeOthers = !this.mergeOthers; cx.notify(); })))
-        .child(this.row(t, "Merge when the pipeline is", "Passed: without warnings. Without a pipeline, you can always merge. GitLab's own rules still apply.",
-          segmented(t, "glr-s-merge-ci", [["any", "Any"], ["warnings", "Warnings"], ["passed", "Passed"]], this.mergeCi, (c, cx) => { this.mergeCi = c; cx.notify(); })))
-        .child(this.row(t, "Resolve all threads when approving", "Also the ones others opened.",
-          toggle(t, "glr-s-resolve-threads", this.resolveOnApprove, (cx) => { this.resolveOnApprove = !this.resolveOnApprove; cx.notify(); })))
-        .child(this.section(t, "Instance"))
-        .child(this.row(t, "GitLab host", "For a private instance whose API host differs from the remote's, or for “All projects” outside a repository. Log in with `glab auth login --hostname <host>`.", this.input(t, this.hostname)))
-        .child(this.row(t, "Git remote", "The remote that points to GitLab.", this.input(t, this.remote)))
-        .child(this.row(t, "glab command", "Name or full path.", this.input(t, this.glab)))
-        .child(this.section(t, "This mod"))
-        .child(this.row(t, "Check for updates", "Asks GitHub for the latest release when Herdr opens, then every 6 hours. Nothing is installed until you click Update.",
-          toggle(t, "glr-s-updates", this.checkUpdates, (cx) => { this.checkUpdates = !this.checkUpdates; cx.notify(); })))
-        .child(this.section(t, "Custom actions"))
-        .child(div().pb(6).text_size(11.5).text_color(t.dim).child(`Placeholders: ${PLACEHOLDER_HELP}. In a shell command they become quoted variables ("$MR_BRANCH"), so don't quote them again.`))
-        .child(v_flex().gap(8).children(this.actions.map((a, i) => this.actionCard(t, a, i))))
-        .child(h_flex().pt(8).child(button(t, "glr-s-add", "Add an action", "plus", (_e, cx) => { this.addAction(); cx.notify(); }))))
+      .child(h_flex().flex_none().px(16).pt(10).pb(4)
+        .child(segmented(t, "glr-s-tab", TABS, this.tab, (tab, cx) => { this.tab = tab; cx.notify(); })))
+      .child(v_flex().id(`glr-settings-body-${this.tab}`).flex_1().min_h(0).px(16).pb(12).overflow_y_scrollbar()
+        .child(this.tabBody(t)))
       .child(h_flex().h(52).flex_none().px(16).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).text_size(12).text_color(this.error ? t.ansi1 : t.dim).truncate().child(this.error ?? (this.ready ? "" : "Reading the settings…")))
         .child(button(t, "glr-s-cancel", "Cancel", null, () => closeOverlay(this.p.overlay)))

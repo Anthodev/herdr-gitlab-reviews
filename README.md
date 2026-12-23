@@ -220,7 +220,8 @@ Commands reach the panel only while it shows.
 
 <p align="center"><img src="assets/settings.png" width="520" alt="The settings dialog: refresh delay, project or all projects, drafts, review requests, avatars, label filters, GitLab host, git remote and glab command"></p>
 
-The gear at the top of the panel opens the settings. They are saved to
+The gear at the top of the panel opens the settings, in four tabs: List, Buttons, Custom actions
+and General. They are saved to
 `~/.config/herdr-app/data/gitlab-reviews.json`, which you may also edit by hand (then press `r`).
 
 | Setting | Default | |
