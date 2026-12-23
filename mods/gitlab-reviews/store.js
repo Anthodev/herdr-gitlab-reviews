@@ -11,6 +11,7 @@ export const KEY = {
   // { gitlab, host, path, root } of the focused folder, for other mods (a toolbar's icon).
   here: `${NAME}.here`,
   button: `${NAME}.button`, // { icon, tint } for a toolbar's button (Kumi), or null: its default
+  changes: `${NAME}.changes`, // changes.js's state; `changed` is what no shown panel listed yet
   hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for
   update: `${NAME}.update`,
   size: `${NAME}.size`, // .<dialog>: [width, height]; localStorage is per props, so per merge request
@@ -21,6 +22,9 @@ export const knownHosts = () => { const v = shared(KEY.hosts); return Array.isAr
 
 /** @returns {{ latest?: string }} */
 export const updateState = () => shared(KEY.update) ?? {};
+
+/** @returns {{ seen?: Record<string, any>, changed?: any[] } | null} */
+export const changesState = () => shared(KEY.changes) ?? null;
 
 const slash = (p) => String(p ?? "").replace(/\\/g, "/");
 export const dataDir = () => `${slash(appHome())}/data`;

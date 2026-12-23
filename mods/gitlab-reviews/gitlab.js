@@ -59,6 +59,14 @@ export const buildFactsQuery = (cfg, skip = new Set()) => listsQuery(cfg, `iid p
 
 export const missingFields = (r) => FACTS.filter((f) => `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.includes(`Field '${f}' doesn't exist`));
 
+/** The facts, asked again without the fields this instance does not have. skip: key → those fields, kept by the caller. */
+export async function askFacts(cfg, skip, key, ask) {
+  const r = await ask(buildFactsQuery(cfg, skip.get(key))), missing = r.code === 0 ? [] : missingFields(r);
+  if (!missing.length) return r;
+  skip.set(key, new Set([...(skip.get(key) ?? []), ...missing]));
+  return ask(buildFactsQuery(cfg, skip.get(key)));
+}
+
 export function graphqlArgs(host, query, vars = {}) {
   const a = ["api", "graphql"];
   if (host) a.push("--hostname", host);

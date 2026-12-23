@@ -1,10 +1,11 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
-import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, knownHosts } from "./store.js";
+import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, changesState, knownHosts } from "./store.js";
 import { parseConfig, actionKey, actionShown } from "./config.js";
-import { VIEWS, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, ciAllowsMerge, glabError, ago } from "./gitlab.js";
+import { VIEWS, parseTitle, buildQuery, askFacts, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, ciAllowsMerge, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
+import { changeId } from "./changes.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
 import { glab, openUrl, setApproval, resolveThreads, mergeMr, runCustom, toast, message } from "./actions.js";
@@ -74,6 +75,7 @@ export class Panel {
     this.forceNext = false;
     this.skip = new Map(); // holdKey → the facts this instance does not have
     this.filtering = false; this.picked = new Set();
+    this.marks = new Map(); // change id → change, until the panel is hidden
     this.held = new Map(); // holdKey → { until, level }: no request before `until`, after a 429
     this.refreshing = false;
     this.version = null;
@@ -109,13 +111,25 @@ export class Panel {
       return;
     }
     if (stale !== this.stale) { this.stale = stale; this.nextAt = 0; }
-    if (window()?.visible === false || !this.isShown()) return;
+    if (window()?.visible === false) return;
+    if (!this.isShown()) { this.marks.clear(); return; }
+    this.takeChanges(cx);
     const force = this.forceNext;
     this.forceNext = false;
     this.follow(cx, force);
     if (!force && this.ctx && !this.loading && Date.now() >= this.nextAt) this.fetch(cx);
     if (this.cfg.avatars && !this.holdOf(this.ctx)) this.avatars.pump(cx);
     if (this.cfg.checkUpdates && Date.now() - checkedAt >= CHECK_EVERY) cx.spawn(() => this.checkUpdate().catch(() => {}));
+  }
+
+  // Shown, the panel marks the changes itself: the button's badge goes.
+  takeChanges(cx) {
+    const state = changesState();
+    if (!state?.changed?.length) return;
+    for (const c of state.changed) this.marks.set(c.id, c);
+    setShared(KEY.changes, { ...state, changed: [] });
+    this.nextAt = 0;
+    cx.notify();
   }
 
   async checkUpdate() {
@@ -245,7 +259,7 @@ export class Panel {
     cx.spawn(async (cx) => {
       const vars = cfg.scope === "project" ? { projectPath: ctx.path } : {};
       const ask = (query) => glab(cfg, graphqlArgs(ctx.host, query, vars), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
-      const [r, facts] = await Promise.all([ask(buildQuery(cfg)), this.askFacts(cfg, ctx, ask)]);
+      const [r, facts] = await Promise.all([ask(buildQuery(cfg)), askFacts(cfg, this.skip, holdKey(ctx), ask)]);
       let wait = 0;
       const limited = [r, facts].find((x) => isRateLimited(x));
       if (limited) wait = this.hold(ctx, cfg, limited);
@@ -256,14 +270,6 @@ export class Panel {
       if (s === this.fetchSeq) { this.loading = false; this.nextAt = Date.now() + (wait || cfg.refreshSeconds) * 1000; }
       cx.notify();
     });
-  }
-
-  async askFacts(cfg, ctx, ask) {
-    const k = holdKey(ctx), skip = this.skip.get(k) ?? new Set();
-    const r = await ask(buildFactsQuery(cfg, skip)), missing = r.code === 0 ? [] : missingFields(r);
-    if (!missing.length) return r;
-    this.skip.set(k, new Set([...skip, ...missing]));
-    return ask(buildFactsQuery(cfg, this.skip.get(k)));
   }
 
   // A failure keeps the last list, with the error beside it. wait: rate-limit pause in seconds.
@@ -419,6 +425,20 @@ export class Panel {
       .child(button(t, "glr-up", "Update", null, (_e, cx) => { this.update(cx); cx.notify(); }, { primary: true, busy: updating, tip: `Installed: ${this.version}` }));
   }
 
+  dot(t, id) { return div().id(id).size(7).flex_none().rounded_full().bg(t.accent).tooltip("Its status changed"); }
+
+  // The changes the list below does not show: another project, view or filter.
+  elsewhere(t, marks) {
+    return v_flex().id("glr-changed").flex_none().h(Math.min(136, 31 + 24 * marks.length)).overflow_y_scrollbar().px(8).py(6).gap(2).text_size(11.5).border_b(1).border_color(t.border)
+      .child(div().px(4).text_color(t.muted).child("Also changed"))
+      .children(marks.map((c) => h_flex().id(`glr-c-${c.id}`).flex_none().h(22).px(4).gap(7).items_center().rounded(5).cursor_pointer().hover((s) => s.bg(t.hover))
+        .tooltip(`Open ${c.project}!${c.iid} in the browser`)
+        .on_click((_e, cx) => { cx.spawn(async () => { try { await openUrl(c.url); } catch (e) { toast("Could not open the browser", message(e), "error"); } }); })
+        .child(this.dot(t, `glr-cd-${c.id}`))
+        .child(div().flex_none().text_color(t.muted).child(`${c.project.split("/").pop()}!${c.iid}`))
+        .child(div().flex_1().min_w(0).truncate().child(c.title))));
+  }
+
   note(t, text, hint) {
     return v_flex().p(16).gap(6).text_size(12.5).text_color(t.dim)
       .child(div().child(text))
@@ -520,6 +540,7 @@ export class Panel {
     return v_flex().flex_1().min_w(0).gap(1)
       .child(h_flex().gap(8).items_start().line_height("18px")
         .child(div().flex_1().min_w(0).when(!sel, (el) => el.truncate()).child(`${scope}${title.text}`))
+        .when(this.marks.has(changeId(this.ctx?.host, m)), (el) => el.child(h_flex().flex_none().h(18).items_center().child(this.dot(t, `glr-m-${m.key}`))))
         .child(div().flex_none().text_size(11).text_color(t.muted).child(ago(m.updatedAt))))
       .child(h_flex().gap(7).items_center().text_size(11.5).line_height("16px").text_color(t.muted)
         .child(div().id(`glr-s-${m.key}`).flex_none().text_color(word).tooltip(r.primary.why).child(r.primary.text))
@@ -589,11 +610,14 @@ export class Panel {
     this.shown = [];
     const v = this.cfg?.checkUpdates ? this.newVersion() : null;
     const n = entry?.mrs && this.cfg ? counts(filterMrs(entry.mrs, this.cfg)) : null;
+    const body = this.body(t, entry), here = new Set(this.shown.map((m) => changeId(this.ctx?.host, m))); // body() sets `shown`
+    const rest = this.loading && !entry ? [] : [...this.marks.values()].filter((c) => !here.has(c.id));
     return v_flex().id(NAME).size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
       .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .child(this.header(t, n))
       .child(this.where(t, entry))
       .when(Boolean(v), (el) => el.child(this.updateBar(t, v)))
-      .child(this.body(t, entry));
+      .when(rest.length > 0, (el) => el.child(this.elsewhere(t, rest)))
+      .child(body);
   }
 }

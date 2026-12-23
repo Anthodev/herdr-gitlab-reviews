@@ -55,6 +55,11 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 - **Grouped by whose turn it is.** Needs you (what you can merge first, then by priority, oldest
   first), In progress (GitLab is working on it), Waiting on others, Drafts, and Approved (the
   others' you approved). A reviewer's turn is their review; whatever only the author can fix is not.
+- **A badge when something moved.** The button's icon gets a blue dot when a merge request of yours,
+  on any project of the instance, moves to another group (In progress → Needs you, say), or when a
+  new one needs you. Showing the panel removes it: the merge requests that moved have a dot, and the
+  ones the list doesn't show (another project, view or filter) are under "Also changed", a click
+  away from the browser. A merged or closed one leaves the list without a badge.
 - **Three views and a filter.** All, Created (yours, self-assigned too) and Assigned (what others
   created and waits on you, review requests included by a setting), with their counts. In All, the
   others' merge requests name their author and your avatar is ringed (your initials filled) in the accent color. The filter
@@ -165,7 +170,8 @@ a block that draws nothing and follows the focused folder even before the panel 
 
 Both publish `shared("gitlab-reviews.button")`, which
 [herdr-kumi](https://github.com/Anthodev/herdr-kumi) 2.2.2 and later reads for its panel button:
-`{ icon: "mods/gitlab-reviews/gitlab-color.svg", tint: false }` on GitLab, else `null`. An icon
+`{ icon: "mods/gitlab-reviews/gitlab-color.svg", tint: false }` on GitLab, else `null`. While a
+merge request that moved was not seen yet, it is `gitlab-color-badge.svg`, whatever the repository. An icon
 picked in Kumi's Panels dialog wins over it. For any other tab bar, both also publish
 `shared("gitlab-reviews.here")`:
 
@@ -322,9 +328,12 @@ session, never to a token: no setting of the mod can show them there.
 
 ## Performance and rate limits
 
-- **Hidden, it does nothing.** Herdr keeps a hidden panel alive with its timers. The panel reads
-  the layout every second and runs no `glab`, `git` or `jj` while it is not on screen or the
+- **Hidden, it only watches for the badge.** Herdr keeps a hidden panel alive with its timers. The panel reads
+  the layout every second and fetches nothing for its list while it is not on screen or the
   window is hidden; a refresh that came due meanwhile runs the second it shows again.
+- **The badge asks too.** While the window shows, the same two requests go to each known GitLab
+  instance (or the settings' host alone) for all your projects, once per refresh delay (a minute at
+  least), panel hidden or not. After a 429 it waits like the panel does.
 - **Two requests per refresh.** One GraphQL query fetches the three lists, a second their merge
   facts (merge status, threads, approvals required): together they would exceed GitLab's limit per
   query (250 logged in). On a self-managed GitLab 19.7 their complexity is 248 and 104. A field the
@@ -335,7 +344,7 @@ session, never to a token: no setting of the mod can show them there.
 - **Drawing.** About 1 ms for 15 merge requests, 9 ms for the worst case of 150.
 - **No piling up.** A refresh is ignored while a request runs. Avatars download three at a time,
   once each, only while the panel shows.
-- **Rate limits.** At most 240 requests an hour (30 s delay), far below GitLab's limits
+- **Rate limits.** At most 240 requests an hour for the list (30 s delay) and 120 per instance for the badge, far below GitLab's limits
   (gitlab.com Free: 5,000 an hour and 100 a minute per user; self-managed: off by default, 7,200
   an hour when an admin turns it on). The quota is shared with everything else that uses your
   account, agents running `glab` included. When GitLab answers 429, the panel keeps its list, shows
@@ -383,8 +392,9 @@ they live in `data/`, not in the mod. The installed version is `version` in the 
 ## Design principles
 
 - **glab owns the credentials.** The mod never sees a token; whatever glab can reach, it can list.
-- **Nothing runs unseen.** The panel does no work while hidden. Only the optional probe follows
-  the folder then, with local commands and at most one version check per unknown host.
+- **Little runs unseen.** A hidden panel doesn't refresh its list. It, or the optional probe, only
+  follows the folder with local commands, checks an unknown host's version once, and asks GitLab for
+  the badge. Nothing runs while the window is hidden.
 - **Values are data, never code.** A merge request's title or branch reaches a shell command
   through the environment only.
 - **Follow the terminal.** The panel shows the project you are working in, not a dashboard to
@@ -439,9 +449,10 @@ already exists fails: tags are never moved to make a run pass.
 | `panel.js` | the panel: folder → repository → remote, fetching, views, actions, keys |
 | `gitlab.js` | remote parsing, the GraphQL queries, rows, titles, views, filters, glab argv, errors (pure) |
 | `status.js` | a merge request's status, its other problems, groups and their order (pure) |
+| `changes.js` | which merge requests moved to another group since the last look (pure) |
 | `repo.js` | jj/git detection, remotes, checkout (pure, `exec` injected) |
 | `detect.js` | folder → repository → host, and whether a host is GitLab (pure) |
-| `probe.js` | the probe: publishes `gitlab-reviews.here` and `gitlab-reviews.button` |
+| `probe.js` | the probe: publishes `gitlab-reviews.here` and `gitlab-reviews.button`, watches for the badge |
 | `template.js` | placeholders for prompts and shell commands (pure) |
 | `config.js` | settings defaults and validation (pure) |
 | `icons.js` | a custom action's icon: name check, default, suggestions, search (pure) |
