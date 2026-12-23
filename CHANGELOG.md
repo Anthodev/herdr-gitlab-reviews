@@ -8,6 +8,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 
 ### Features
 
+- feat(gitlab-reviews): put a badge on the button's icon when one of your merge requests, on any project, moves to another group, and mark it in the panel ([8d988770](https://github.com/Anthodev/herdr-gitlab-reviews/commit/8d988770f0fa28b187388e37edaf948d59329343))
 - feat(gitlab-reviews): suggest the project's users when you type @ in a comment ([21e00719](https://github.com/Anthodev/herdr-gitlab-reviews/commit/21e00719b7d22c9a685338d50ee46f0f8d140fdb))
 
 ## [0.3.0] - 2026-12-23
