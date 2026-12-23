@@ -1,10 +1,10 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findRepo, checkout } from "../mods/gitlab-reviews/repo.js";
+import { findRepo, checkout, findWorktree, forgetRemoved } from "../mods/gitlab-reviews/repo.js";
 
 const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", JJ_USER: "t", JJ_EMAIL: "t@t", JJ_CONFIG: "/dev/null" };
 // The shape of Herdr's exec: never rejects on a non-zero exit.
@@ -68,6 +68,38 @@ test("git: local changes that would be overwritten fail with git's message", asy
   await sh(dir, "git", "clone", "-q", bare, clone);
   await writeFile(join(clone, "a.txt"), "dirty\n");
   await assert.rejects(checkout(exec, { root: clone, vcs: "git" }, remote, mr), /git switch failed.*overwritten/);
+});
+
+test("git: a merge request's worktree, by branch, commit or folder, never the main checkout", async () => {
+  const clone = join(await realpath(dir), "git-wt");
+  await sh(dir, "git", "clone", "-q", bare, clone);
+  const repo = { root: clone, vcs: "git" }, find = (m) => findWorktree(exec, repo, m).then((w) => w?.path.split("/").pop() ?? null);
+  await sh(clone, "git", "switch", "-q", "feat/x");
+  const sha = await sh(clone, "git", "rev-parse", "HEAD");
+  assert.equal(await find({ ...mr, sha }), null);
+  await sh(clone, "git", "switch", "-q", "--detach", "main");
+  await sh(clone, "git", "worktree", "add", "-q", "--detach", "../review_feat_x", "main");
+  assert.equal(await find({ ...mr, sha }), "review_feat_x");
+  assert.equal(await find({ ...mr, branch: "at/x", sha }), null);
+  await sh(clone, "git", "worktree", "add", "-q", "--detach", "../by-commit", sha);
+  assert.equal(await find({ ...mr, sha }), "by-commit");
+  await sh(clone, "git", "worktree", "add", "-q", "../by-branch", "feat/x");
+  assert.equal(await find({ ...mr, sha }), "by-branch");
+  await sh(clone, "git", "worktree", "add", "-q", "../on-main", "main");
+  assert.equal(await find({ ...mr, branch: "main", sha: "none", sourceProject: "fork/p" }), null);
+});
+
+test("jj: a removed worktree's workspace is forgotten", { skip: !hasJj && "jj not installed" }, async (t) => {
+  const clone = join(await realpath(dir), "jj-wt");
+  await sh(dir, "jj", "git", "clone", "--colocate", bare, clone);
+  await sh(clone, "jj", "workspace", "add", "../jj_feat_x", "-r", "feat/x@origin");
+  const wt = await findWorktree(exec, { root: clone, vcs: "jj" }, mr);
+  if (!wt) return t.skip("this jj makes no git worktree for a workspace");
+  assert.equal(wt.workspace, "jj_feat_x");
+  assert.equal(await forgetRemoved(exec, wt), false);
+  await sh(clone, "git", "worktree", "remove", "--force", wt.path);
+  assert.equal(await forgetRemoved(exec, wt), true);
+  assert.doesNotMatch(await sh(clone, "jj", "workspace", "list"), /jj_feat_x/);
 });
 
 test("jj: fetch, track, new change on the bookmark", { skip: !hasJj && "jj not installed" }, async () => {

@@ -1,6 +1,8 @@
-import { exec, hc, run, notify, window, knownAgents, agents, terminals } from "herdr";
+import { exec, hc, run, notify, window, knownAgents, agents, terminals, spaces, panes, openOverlay } from "herdr";
 import { randomUUID } from "crypto";
 import { approveArgs, mergeArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, openThreadIds, usersArgs, usersFrom, THREADS_PAGE, glabError } from "./gitlab.js";
+import { findWorktree, forgetRemoved } from "./repo.js";
+import { inside } from "./detect.js";
 import { fillPrompt, shellArgv } from "./template.js";
 import { program, canResume, sessionKey, startArgv, resumeArgv, savedArgv, liveTerminal } from "./sessions.js";
 
@@ -45,6 +47,21 @@ export async function resolveThreads(cfg, ctx, mr) {
   }
   for (const id of ids) await ask(resolveArgs(ctx.host, mr, id));
   return ids.length;
+}
+
+// Herdr's own dialog asks, warns about uncommitted changes, closes the space and removes the folder.
+export async function offerWorktreeRemoval(ctx, mr, cx) {
+  const wt = await findWorktree(exec, { root: ctx.root, vcs: ctx.vcs }, mr, ctx.on);
+  if (!wt) return;
+  const cwdOf = (s) => panes().find((p) => p.cwd && s.tabs.some((tab) => tab.id === p.tab))?.cwd || s.folder;
+  const space = spaces().find((s) => (s.machine ?? null) === (ctx.on ?? null) && inside(cwdOf(s), wt.path));
+  openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: space?.id, folder: wt.path, machine: ctx.on, action: "remove" } });
+  if (!wt.workspace) return;
+  // ponytail: Herdr does not tell when a dialog closes, so this looks for 5 minutes, then gives up.
+  for (let i = 0; i < 150; i++) {
+    await cx.sleep(2000);
+    if (await forgetRemoved(exec, wt, ctx.on)) return;
+  }
 }
 
 export async function mergeMr(cfg, ctx, mr) {

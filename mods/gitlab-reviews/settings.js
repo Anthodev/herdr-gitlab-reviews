@@ -31,7 +31,7 @@ export class SettingsDialog {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
     this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
     this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder; this.mergeOthers = c.mergeOthers;
-    this.mergeCi = c.mergeCi; this.resolveOnApprove = c.resolveOnApprove;
+    this.mergeCi = c.mergeCi; this.resolveOnApprove = c.resolveOnApprove; this.offerWorktreeRemoval = c.offerWorktreeRemoval;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -99,6 +99,7 @@ export class SettingsDialog {
       mergeOthers: this.mergeOthers,
       mergeCi: this.mergeCi,
       resolveOnApprove: this.resolveOnApprove,
+      offerWorktreeRemoval: this.offerWorktreeRemoval,
       buttonOrder: this.order,
       labels: labelList(this.labels.value()),
       excludeLabels: labelList(this.excludeLabels.value()),
@@ -244,6 +245,8 @@ export class SettingsDialog {
       .child(this.section(t, "Approve and merge"))
       .child(this.row(t, "Resolve all threads when approving", "Also the ones others opened.",
         toggle(t, "glr-s-resolve-threads", this.resolveOnApprove, (cx) => { this.resolveOnApprove = !this.resolveOnApprove; cx.notify(); })))
+      .child(this.row(t, "Offer to remove its worktree when approving", "When the branch has one, and you didn't create the merge request. Asks first.",
+        toggle(t, "glr-s-worktree", this.offerWorktreeRemoval, (cx) => { this.offerWorktreeRemoval = !this.offerWorktreeRemoval; cx.notify(); })))
       .child(this.row(t, "Merge when the pipeline is", "Passed: without warnings. Without a pipeline, you can always merge. GitLab's own rules still apply.",
         segmented(t, "glr-s-merge-ci", [["any", "Any"], ["warnings", "Warnings"], ["passed", "Passed"]], this.mergeCi, (c, cx) => { this.mergeCi = c; cx.notify(); })))
       .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",

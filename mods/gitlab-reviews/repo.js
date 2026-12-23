@@ -44,10 +44,48 @@ function fail(r, what) {
   return new Error(`${what}: ${(key.length ? key : lines.slice(-3)).join(" ") || `exit ${r.code}`}`);
 }
 
+const isFork = (mr) => Boolean(mr.sourceProject && mr.sourceProject !== mr.project);
+const localBranch = (mr) => (isFork(mr) ? `mr-${mr.iid}` : mr.branch);
+const slug = (s) => s.replace(/[^\p{L}\p{N}]+/gu, "-");
+
+// The linked worktree that holds the merge request: { path, main, workspace }, or null.
+// A detached one (jj's always are) is known by its commit, else by its folder: "review_feat_x" for feat/x.
+export async function findWorktree(exec, repo, mr, on) {
+  const opts = { cwd: repo.root, on, timeout: 10_000 };
+  const r = await run(exec, "git", ["worktree", "list", "--porcelain"], opts);
+  if (!ok(r)) return null;
+  const all = r.stdout.trim().split(/\n\n+/).map((b) => {
+    const get = (k) => b.split("\n").find((l) => l === k || l.startsWith(`${k} `))?.slice(k.length + 1);
+    return { path: get("worktree"), head: get("HEAD"), branch: get("branch"), gone: get("prunable") !== undefined };
+  });
+  const main = all[0].path, linked = all.slice(1).filter((w) => !w.gone), detached = linked.filter((w) => !w.branch);
+  const local = localBranch(mr), name = `-${slug(local)}`;
+  const found = linked.find((w) => w.branch === `refs/heads/${local}`)
+    ?? detached.find((w) => w.head === mr.sha)
+    ?? detached.find((w) => `-${slug(w.path.split("/").pop())}`.endsWith(name));
+  if (!found) return null;
+  let workspace = null;
+  if (repo.vcs === "jj") {
+    const jj = await run(exec, "jj", ["workspace", "list", "--ignore-working-copy", "-T", 'name ++ "\t" ++ root ++ "\n"'], opts);
+    if (ok(jj)) workspace = jj.stdout.split("\n").map((l) => l.split("\t")).find(([, root]) => root === found.path)?.[0] ?? null;
+  }
+  return { path: found.path, main, workspace };
+}
+
+// Removing the folder leaves its jj workspace listed. True once the worktree is gone and forgotten.
+export async function forgetRemoved(exec, wt, on) {
+  const opts = { cwd: wt.main, on, timeout: 10_000 };
+  const r = await run(exec, "git", ["worktree", "list", "--porcelain"], opts);
+  if (!ok(r) || r.stdout.split("\n").includes(`worktree ${wt.path}`)) return false;
+  const jj = await run(exec, "jj", ["workspace", "forget", "--ignore-working-copy", wt.workspace], opts);
+  if (!ok(jj)) throw fail(jj, "jj workspace forget failed");
+  return true;
+}
+
 // A fork's branch is not in the target project: only refs/merge-requests/<iid>/head has it.
 export async function checkout(exec, repo, remote, mr, on) {
   const opts = { cwd: repo.root, on, timeout: 120_000 };
-  const fork = mr.sourceProject && mr.sourceProject !== mr.project;
+  const fork = isFork(mr);
   const x = (cmd, args) => run(exec, cmd, args, opts);
   if (repo.vcs === "jj") {
     if (fork) throw new Error("This merge request comes from a fork: jj can't fetch GitLab's merge-request refs. Use git or `glab mr checkout`.");
@@ -62,7 +100,7 @@ export async function checkout(exec, repo, remote, mr, on) {
     if (!ok(r)) throw fail(r, "jj new failed");
     return `New change on bookmark ${b}`;
   }
-  const local = fork ? `mr-${mr.iid}` : mr.branch;
+  const local = localBranch(mr);
   const tracking = `refs/remotes/${remote.name}/${local}`;
   const src = fork ? `refs/merge-requests/${mr.iid}/head` : `refs/heads/${mr.branch}`;
   let r = await x("git", ["fetch", remote.name, `+${src}:${tracking}`]);

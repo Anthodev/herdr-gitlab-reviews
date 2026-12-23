@@ -75,7 +75,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   your approval and merging take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now,
   follows the merge request's squash and branch deletion options, and is refused if commits were
   pushed since the last refresh. Two settings go further: Merge can wait for a pipeline that passed
-  (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). A comment is a plain note on the merge request, not on a line.
+  (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). Approving someone else's merge
+  request can also offer to remove its worktree (`offerWorktreeRemoval`). A comment is a plain note on the merge request, not on a line.
   Typing `@` in it suggests the project's users: `↑` `↓` to move, `Enter`, `Tab` or a click to pick,
   `Esc` to close the list.
 - **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
@@ -245,6 +246,7 @@ and General. They are saved to
 | `mergeOthers` | `true` | show the Merge button on merge requests you didn't create; `false`: only on yours. The merge command still works |
 | `mergeCi` | `"any"` | the pipeline Merge asks for, command included: `"any"`: whatever its state; `"warnings"`: it passed, with or without warnings; `"passed"`: it passed without warnings. Without a pipeline, Merge stays available. It never bypasses GitLab: a project that requires a successful pipeline still refuses |
 | `resolveOnApprove` | `false` | approving also resolves all the merge request's open threads, the ones others opened included |
+| `offerWorktreeRemoval` | `false` | approving a merge request you didn't create opens Herdr's Remove worktree dialog when a linked worktree of the focused repository holds its branch: checked out there, or detached at its last commit or in a folder named after the branch (`feat-x`, `review_feat_x`). Nothing is removed until you confirm; the branch stays. In a jj repository, the workspace is then forgotten too |
 | `buttonOrder` | as listed above, then the custom actions | order of these buttons; the ones left out come last |
 | `labels` | `[]` | keep only merge requests with one of these labels (case-insensitive) |
 | `excludeLabels` | `[]` | hide merge requests with one of these labels |

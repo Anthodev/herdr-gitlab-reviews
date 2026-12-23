@@ -8,7 +8,7 @@ import { groupAll, pipelineFact, plural } from "./status.js";
 import { changeId } from "./changes.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
-import { glab, openUrl, setApproval, resolveThreads, mergeMr, runCustom, toast, message } from "./actions.js";
+import { glab, openUrl, setApproval, resolveThreads, offerWorktreeRemoval, mergeMr, runCustom, toast, message } from "./actions.js";
 import { actionIcon } from "./icons.js";
 import { location } from "./location.js";
 import { blockShown } from "./visibility.js";
@@ -324,6 +324,8 @@ export class Panel {
           await setApproval(cfg, ctx, m, what === "approve");
           toast(what === "approve" ? `!${m.iid} approved` : `!${m.iid} approval removed`, m.title, "success");
           if (what === "approve" && cfg.resolveOnApprove) await this.resolveAll(cfg, ctx, m);
+          if (what === "approve" && cfg.offerWorktreeRemoval && !m.roles.includes("author") && ctx.root && ctx.path === m.project)
+            cx.spawn(async (cx) => { try { await offerWorktreeRemoval(ctx, m, cx); } catch (e) { toast(`!${m.iid}: worktree cleanup failed`, message(e), "error"); } });
           this.fetch(cx);
         } else if (what === "merge") {
           await mergeMr(cfg, ctx, m);
