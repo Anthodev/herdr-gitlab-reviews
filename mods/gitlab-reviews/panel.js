@@ -341,7 +341,7 @@ export class Panel {
   async resolveAll(cfg, ctx, m) {
     try {
       const n = await resolveThreads(cfg, ctx, m);
-      if (n) toast(`!${m.iid}: ${plural(n, "thread")} resolved`, m.title, "success");
+      toast(n ? `!${m.iid}: ${plural(n, "thread")} resolved` : `!${m.iid}: no open thread to resolve`, m.title, n ? "success" : "info");
     } catch (e) { toast(`!${m.iid} approved, but not all its threads are resolved`, message(e), "error"); }
   }
 
