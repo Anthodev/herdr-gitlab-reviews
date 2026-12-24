@@ -3,12 +3,12 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, changesState, markOwn, knownHosts } from "./store.js";
 import { parseConfig, actionKey, actionShown } from "./config.js";
-import { VIEWS, parseTitle, buildQuery, askFacts, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, ciAllowsMerge, glabError, ago } from "./gitlab.js";
+import { VIEWS, parseTitle, buildQuery, askFacts, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, canAutoMerge, canRebase, canMarkReady, ciAllowsMerge, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
 import { changeId } from "./changes.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
-import { glab, openUrl, setApproval, resolveThreads, offerWorktreeRemoval, mergeMr, retryPipeline, runCustom, toast, message } from "./actions.js";
+import { glab, openUrl, setApproval, resolveThreads, offerWorktreeRemoval, mergeMr, autoMergeMr, rebaseMr, markReady, retryPipeline, runCustom, toast, message } from "./actions.js";
 import { actionIcon } from "./icons.js";
 import { location } from "./location.js";
 import { blockShown } from "./visibility.js";
@@ -50,10 +50,18 @@ function errorHint(error) {
   return "Check `glab auth status` in a terminal, then refresh.";
 }
 
+const ASK_TWICE = ["approve", "unapprove", "merge", "automerge", "rebase", "ready"];
+const STEPS = {
+  automerge: { run: autoMergeMr, name: "auto-merge", said: (m) => `merges into ${m.target} once its checks pass` },
+  rebase: { run: rebaseMr, name: "rebase", said: (m) => `rebasing onto ${m.target}` },
+  ready: { run: markReady, name: "marking it as ready", said: () => "marked as ready" },
+  retry: { run: retryPipeline, name: "pipeline retry", said: () => "pipeline retried" },
+};
+
 function failTitle(m, what) {
   if (what === "checkout") return "Checkout failed";
   if (what === "open" || what === "pipeline") return "Could not open the browser";
-  return `!${m.iid}: ${what.startsWith("custom:") ? "action" : what} failed`;
+  return `!${m.iid}: ${what.startsWith("custom:") ? "action" : STEPS[what]?.name ?? what} failed`;
 }
 
 
@@ -317,17 +325,17 @@ export class Panel {
     }
     if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }
     const arming = `${what}:${m.key}`;
-    if (["approve", "unapprove", "merge"].includes(what) && this.armed !== arming) { this.arm(arming, cx); return; }
+    if (ASK_TWICE.includes(what) && this.armed !== arming) { this.arm(arming, cx); return; }
     this.armed = null; this.armTimer?.cancel?.();
     this.busy.set(m.key, what);
     cx.spawn(async (cx) => {
       try {
         if (what === "open") await openUrl(m.url);
         else if (what === "pipeline") await openUrl(m.pipelineUrl);
-        else if (what === "retry") {
-          await retryPipeline(cfg, ctx, m);
+        else if (STEPS[what]) {
+          await STEPS[what].run(cfg, ctx, m);
           markOwn(ctx.host, m);
-          toast(`!${m.iid}: pipeline retried`, m.title, "success");
+          toast(`!${m.iid}: ${STEPS[what].said(m)}`, m.title, "success");
           this.fetch(cx);
         }
         else if (what === "checkout") toast(`!${m.iid} checked out`, await checkout(exec, { root: ctx.root, vcs: ctx.vcs }, ctx.remote, m, ctx.on), "success");
@@ -351,7 +359,7 @@ export class Panel {
         }
       } catch (e) {
         toast(failTitle(m, what), message(e), "error");
-        if (what === "merge" || what === "approve") this.fetch(cx);
+        if (what === "merge" || what === "approve" || STEPS[what]) this.fetch(cx);
       }
       this.busy.delete(m.key);
       cx.notify();
@@ -381,6 +389,7 @@ export class Panel {
     if ((what === "approve" && !m.canApprove) || (what === "comment" && !m.canComment) || (what === "unapprove" && !m.approvedByMe)) return;
     if ((what === "threads" && !m.openThreads) || (what === "pipeline" && !m.pipelineUrl) || (what === "retry" && !m.canRetry)) return;
     if (what === "merge" && !canMergeNow(m, this.cfg.mergeCi)) return;
+    if ((what === "automerge" && !canAutoMerge(m, this.cfg.mergeCi)) || (what === "rebase" && !canRebase(m)) || (what === "ready" && !canMarkReady(m))) return;
     this.act(m, what, cx);
   }
 
@@ -500,11 +509,15 @@ export class Panel {
       ? b("unapprove", "check", `Click again to remove your approval of !${m.iid}`, { armed: t.ansi3 })
       : b("unapprove", "check", "Approved: remove your approval", { active: true });
     const approval = m.approvedByMe ? unapprove : approve;
+    const twice = (id, icon, tip, again) => (this.armed === `${id}:${m.key}` ? b(id, icon, `Click again to ${again}`, { armed: t.ansi3 }) : b(id, icon, tip));
+    const auto = canAutoMerge(m, policy) && twice("automerge", "bolt", `Set auto-merge: into ${m.target} once its checks pass`, `let GitLab merge !${m.iid} into ${m.target} once its checks pass`);
     const buttons = {
       open: [b("open", "external", "Open in the browser (Enter)")],
       checkout: [b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })],
       approve: m.canApprove || m.approvedByMe ? [approval] : [],
-      merge: m.canMerge && (cfg?.mergeOthers || m.roles.includes("author")) ? [merge] : [],
+      merge: m.canMerge && (cfg?.mergeOthers || m.roles.includes("author")) ? [auto || merge] : [],
+      rebase: canRebase(m) ? [twice("rebase", "up", `Rebase onto ${m.target}, on GitLab`, `rewrite ${m.branch} on top of ${m.target}`)] : [],
+      ready: canMarkReady(m) ? [twice("ready", "icons/circle-check", "Mark as ready", `mark !${m.iid} as ready: GitLab tells its reviewers`)] : [],
       pipeline: m.pipelineUrl ? [b("pipeline", "icons/timeline", "Open the pipeline in the browser")] : [],
       retry: m.canRetry ? [b("retry", "icons/reload", "Retry the pipeline's failed and canceled jobs")] : [],
       description: [b("description", "icons/file-text", "Read the description")],

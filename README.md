@@ -82,6 +82,9 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   `Esc` to close the list.
 - **Pipeline.** Open it in the browser, or retry its failed and canceled jobs when GitLab says you
   may. `{pipeline_url}` gives it to a custom action, to have an agent fix it (below).
+- **The button its status asks for.** Behind its target: rebase it on GitLab. A draft: mark it as
+  ready. Checks still running: set auto-merge, in Merge's place. Rebase and ready show on merge requests you created or
+  are assigned to, and all three take a second click.
 - **Open threads.** Read them in a floating window, with their file and line, reply to one or resolve
   it. `Esc` closes the window unless a reply is being written.
 - **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
@@ -222,7 +225,7 @@ the palette):
 | `gitlab-reviews.update` | ask GitHub for the latest release now, and install it if it is newer |
 | `gitlab-reviews.view:all`, `view:created`, `view:assigned` | switch view |
 | `gitlab-reviews.next`, `gitlab-reviews.prev` | move the selection |
-| `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `merge`, `pipeline`, `retry`, `description`, `comment`, `threads`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
+| `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `merge`, `automerge`, `pipeline`, `retry`, `rebase`, `ready`, `description`, `comment`, `threads`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
 
 ```json
 { "global": { "ctrl-alt-g": "gitlab-reviews.view:assigned", "ctrl-alt-a": "gitlab-reviews.act:custom:0" } }
@@ -247,9 +250,9 @@ and General. They are saved to
 | `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
 | `statusMark` | `"bar"` | how a merge request shows its status color: `"bar"` on its left, `"fill"` its background, or `"both"` |
 | `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
-| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"pipeline"`, `"retry"`, `"description"`, `"comment"`, `"threads"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
+| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"` (or auto-merge), `"pipeline"`, `"retry"`, `"rebase"`, `"ready"`, `"description"`, `"comment"`, `"threads"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
 | `mergeOthers` | `true` | show the Merge button on merge requests you didn't create; `false`: only on yours. The merge command still works |
-| `mergeCi` | `"any"` | the pipeline Merge asks for, command included: `"any"`: whatever its state; `"warnings"`: it passed, with or without warnings; `"passed"`: it passed without warnings. Without a pipeline, Merge stays available. It never bypasses GitLab: a project that requires a successful pipeline still refuses |
+| `mergeCi` | `"any"` | the pipeline Merge asks for, command included: `"any"`: whatever its state; `"warnings"`: it passed, with or without warnings; `"passed"`: it passed without warnings. Without a pipeline, Merge stays available. It never bypasses GitLab: a project that requires a successful pipeline still refuses. Auto-merge is only offered with `"any"`, since GitLab may merge after a pipeline the others refuse |
 | `resolveOnApprove` | `false` | approving also resolves all the merge request's open threads, the ones others opened included |
 | `offerWorktreeRemoval` | `false` | approving a merge request you didn't create opens Herdr's Remove worktree dialog when a linked worktree of the focused repository holds its branch: checked out there, or detached at its last commit or in a folder named after the branch (`feat-x`, `review_feat_x`). Nothing is removed until you confirm; the branch stays. In a jj repository, the workspace is then forgotten too |
 | `buttonOrder` | as listed above, then the custom actions | order of these buttons; the ones left out come last |
@@ -330,7 +333,8 @@ or quotes never runs: don't quote them again. The variables are `MR_IID`, `MR_RE
 
 The mod keeps no token. It runs `glab api graphql` for the lists and for the users an `@` in a
 comment suggests (what you type after it is the search), `glab api -X POST` on
-`…/approve`, `…/unapprove`, `…/notes` and a pipeline's `…/retry`, and `-X PUT` on `…/merge` for the actions, a plain
+`…/approve`, `…/unapprove`, `…/notes` and a pipeline's `…/retry`, and `-X PUT` on `…/merge` and `…/rebase` for the actions, a GraphQL mutation to
+mark a draft as ready, a plain
 `glab api` for a description you open, a read of `…/discussions` when you open the threads, `-X POST`
 on a thread's `…/notes` when you reply and `-X PUT` on it when you resolve it (on each open one when
 you approve with `resolveOnApprove` on), and `git` and `jj` in your repository.
@@ -355,7 +359,7 @@ session, never to a token: no setting of the mod can show them there.
   least), panel hidden or not. After a 429 it waits like the panel does.
 - **Two requests per refresh.** One GraphQL query fetches the three lists, a second their merge
   facts (merge status, threads, approvals required): together they would exceed GitLab's limit per
-  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 248 and 104. A field the
+  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 248 and 170. A field the
   instance doesn't have is left out; if the second query fails, the list still shows and says its
   statuses are incomplete.
 - **Local commands on a repository change only.** Moving within a repository runs nothing;
@@ -380,7 +384,8 @@ session, never to a token: no setting of the mod can show them there.
   `glab mr checkout`.
 - A git checkout over local changes that would be overwritten fails with git's message; nothing is
   stashed for you.
-- Merge merges immediately: it neither sets auto-merge nor adds to a merge train.
+- Auto-merge can be set, not canceled, and only when GitLab offers it for the merge request. Merge
+  itself doesn't add to a merge train.
 - Approve, Merge and Comment depend on GitLab's permissions and your token's scope; the buttons follow
   what GitLab reports.
 
@@ -475,7 +480,7 @@ already exists fails: tags are never moved to make a run pass.
 | `template.js` | placeholders for prompts and shell commands (pure) |
 | `config.js` | settings defaults and validation (pure) |
 | `icons.js` | a custom action's icon: name check, default, suggestions, search (pure) |
-| `actions.js` | browser, approve, merge, pipeline, description, comment, threads, custom actions |
+| `actions.js` | browser, approve, merge, auto-merge, rebase, ready, pipeline, description, comment, threads, custom actions |
 | `settings.js`, `comment.js`, `description.js`, `threads.js` | the dialogs, the description and threads windows |
 | `resize.js`, `size.js` | the corner that resizes them, and its arithmetic (pure) |
 | `markdown.js` | a description prepared for the preview, and its links (pure) |

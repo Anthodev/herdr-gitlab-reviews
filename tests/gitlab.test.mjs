@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, retryArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, replyArgs, openThreads, noteArgs, usersArgs, usersFrom, mentionAt, fitsSearch, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
+import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, autoMergeArgs, rebaseArgs, readyArgs, retryArgs, mrArgs, canMergeNow, canAutoMerge, canRebase, canMarkReady, discussionsArgs, resolveArgs, replyArgs, openThreads, noteArgs, usersArgs, usersFrom, mentionAt, fitsSearch, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
 
 test("parseRemote: ssh, scp, https, ports, subgroups", () => {
   assert.deepEqual(parseRemote("git@gitlab.com:group/proj.git"), { host: "gitlab.com", path: "group/proj" });
@@ -31,6 +31,9 @@ test("argv builders", () => {
   assert.equal(approveArgs("h", { ...mr, sha: "abc" }, false).at(-1), "projects/g%2Fsub%2Fp/merge_requests/7/unapprove");
   assert.deepEqual(noteArgs("h", mr, "@file hi").slice(-3), ["projects/g%2Fsub%2Fp/merge_requests/7/notes", "-f", "body=@file hi"]);
   assert.deepEqual(mergeArgs("h", { ...mr, sha: "abc" }), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/merge", "-f", "sha=abc"]);
+  assert.deepEqual(autoMergeArgs("h", { ...mr, sha: "abc" }).slice(-6), ["-f", "sha=abc", "-f", "auto_merge=true", "-f", "merge_when_pipeline_succeeds=true"]);
+  assert.deepEqual(rebaseArgs("h", mr), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/rebase"]);
+  assert.deepEqual(readyArgs("h", mr).slice(-4), ["-f", "project=g/sub/p", "-f", "iid=7"]);
   assert.deepEqual(mrArgs("", mr), ["api", "projects/g%2Fsub%2Fp/merge_requests/7"]);
 });
 
@@ -156,6 +159,19 @@ test("canMergeNow: allowed, mergeable, at a known commit", () => {
   assert.equal(can({ detailedMergeStatus: "UNCHECKED" }), true);
   for (const no of [{ userPermissions: { canMerge: false } }, { detailedMergeStatus: "NOT_APPROVED" }, { detailedMergeStatus: null }, { diffHeadSha: null }, { autoMergeEnabled: true }, { mergeTrainIndex: 0 }])
     assert.equal(can(no), false, JSON.stringify(no));
+});
+
+test("auto-merge, rebase, ready: when the status asks for it, and it is yours to do", () => {
+  const mine = { diffHeadSha: "a", userPermissions: { canMerge: true }, can: { pushToSourceBranch: true, updateMergeRequest: true } };
+  const of = (extra, list = "authored") => fromResponse({ data: { currentUser: { username: "me", [list]: { nodes: [node(1, { ...mine, ...extra })] } } } }).mrs[0];
+  const running = { detailedMergeStatus: "CI_STILL_RUNNING", availableAutoMergeStrategies: ["merge_when_checks_pass"] };
+  assert.equal(canAutoMerge(of(running)), true);
+  for (const policy of ["warnings", "passed"]) assert.equal(canAutoMerge(of(running), policy), false, policy);
+  for (const no of [{ availableAutoMergeStrategies: [] }, { detailedMergeStatus: "MERGEABLE" }, { autoMergeEnabled: true }, { draft: true }, { diffHeadSha: null }, { userPermissions: { canMerge: false } }])
+    assert.equal(canAutoMerge(of({ ...running, ...no })), false, JSON.stringify(no));
+  const behind = { detailedMergeStatus: "NEED_REBASE" };
+  assert.deepEqual([canRebase(of(behind)), canRebase(of(behind, "reviews")), canRebase(of({ ...behind, can: null })), canRebase(of({}))], [true, false, false, false]);
+  assert.deepEqual([canMarkReady(of({ draft: true })), canMarkReady(of({ draft: true }, "reviews")), canMarkReady(of({}))], [true, false, false]);
 });
 
 test("fromResponse surfaces GraphQL errors and missing user", () => {

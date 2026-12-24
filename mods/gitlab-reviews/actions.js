@@ -1,6 +1,6 @@
 import { exec, hc, run, notify, window, knownAgents, agents, terminals, spaces, panes, openOverlay } from "herdr";
 import { randomUUID } from "crypto";
-import { approveArgs, mergeArgs, retryArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, replyArgs, openThreads, noteOf, usersArgs, usersFrom, THREADS_PAGE, glabError } from "./gitlab.js";
+import { approveArgs, mergeArgs, autoMergeArgs, rebaseArgs, readyArgs, retryArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, replyArgs, openThreads, noteOf, usersArgs, usersFrom, THREADS_PAGE, glabError } from "./gitlab.js";
 import { findWorktree, forgetRemoved } from "./repo.js";
 import { inside } from "./detect.js";
 import { fillPrompt, shellArgv } from "./template.js";
@@ -76,6 +76,15 @@ export async function offerWorktreeRemoval(ctx, mr, cx) {
 export async function mergeMr(cfg, ctx, mr) {
   const r = await glab(cfg, mergeArgs(ctx.host, mr), { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 60_000 });
   if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+}
+
+export const autoMergeMr = (cfg, ctx, mr) => ask(cfg, ctx, autoMergeArgs(ctx.host, mr));
+export const rebaseMr = (cfg, ctx, mr) => ask(cfg, ctx, rebaseArgs(ctx.host, mr));
+
+export async function markReady(cfg, ctx, mr) {
+  const json = JSON.parse(await ask(cfg, ctx, readyArgs(ctx.host, mr)));
+  const errors = [...(json.errors ?? []).map((e) => e.message), ...(json.data?.mergeRequestSetDraft?.errors ?? [])];
+  if (errors.length) throw new Error(errors.join("; "));
 }
 
 export const retryPipeline = (cfg, ctx, mr) => ask(cfg, ctx, retryArgs(ctx.host, mr));

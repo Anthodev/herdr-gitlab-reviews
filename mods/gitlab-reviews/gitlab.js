@@ -41,7 +41,8 @@ const MY_REVIEW_NOTES = `
 // instance without one of them (an older GitLab, the Community Edition) refuses the whole query.
 const FACTS = ["detailedMergeStatus", "approvalsRequired", "approvalsLeft", "resolvableDiscussionsCount", "resolvedDiscussionsCount",
   "autoMergeEnabled", "mergeTrainIndex", "rebaseInProgress", "mergeError", "mergeAfter", "diffHeadSha",
-  "ci: headPipeline { id path retryable project { fullPath } userPermissions { updatePipeline } }"];
+  "ci: headPipeline { id path retryable project { fullPath } userPermissions { updatePipeline } }",
+  "can: userPermissions { pushToSourceBranch updateMergeRequest }", "availableAutoMergeStrategies"];
 
 function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "") {
   const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
@@ -94,6 +95,21 @@ export function mergeArgs(host, mr) {
   return a;
 }
 
+// Both names: GitLab before 17.11 only knows the second, and without one it would merge at once.
+export const autoMergeArgs = (host, mr) => [...mergeArgs(host, mr), "-f", "auto_merge=true", "-f", "merge_when_pipeline_succeeds=true"];
+
+export function rebaseArgs(host, mr) {
+  const a = ["api", "-X", "PUT"];
+  if (host) a.push("--hostname", host);
+  a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}/rebase`);
+  return a;
+}
+
+// REST only does it through the title.
+export const readyArgs = (host, mr) => graphqlArgs(host,
+  "mutation($project: ID!, $iid: String!) { mergeRequestSetDraft(input: { projectPath: $project, iid: $iid, draft: false }) { errors } }",
+  { project: mr.project, iid: mr.iid });
+
 // The pipeline of a fork's merge request may belong to the fork.
 export function retryArgs(host, mr) {
   const a = ["api", "-X", "POST"];
@@ -144,6 +160,14 @@ export const ciAllowsMerge = (m, policy) => policy === "any" || !m.pipeline || (
 
 // UNCHECKED: GitLab checks it when asked to merge.
 export const canMergeNow = (m, policy = "any") => ciAllowsMerge(m, policy) && m.canMerge && Boolean(m.sha) && !m.autoMerge && m.train === null && ["MERGEABLE", "UNCHECKED"].includes(m.mergeStatus);
+
+// Its author's or assignee's to do, even when GitLab would let a reviewer.
+const owns = (m) => m.roles.some((r) => r !== "reviewer");
+export const canRebase = (m) => m.canPush && owns(m) && m.mergeStatus === "NEED_REBASE" && !m.rebasing;
+export const canMarkReady = (m) => m.draft && m.canUpdate && owns(m);
+
+// Only with the "any" policy: GitLab may merge after a pipeline the other ones refuse.
+export const canAutoMerge = (m, policy = "any") => policy === "any" && m.autoMergeOffered && m.canMerge && Boolean(m.sha) && !m.draft && !m.autoMerge && m.train === null && !canMergeNow(m, policy);
 
 // -f is a raw string (no @file reading).
 export function noteArgs(host, mr, body) {
@@ -224,6 +248,9 @@ export function normalizeMr(n, role, me) {
     canApprove: Boolean(n.userPermissions?.canApprove),
     canComment: Boolean(n.userPermissions?.createNote),
     canMerge: Boolean(n.userPermissions?.canMerge),
+    canPush: Boolean(n.can?.pushToSourceBranch),
+    canUpdate: Boolean(n.can?.updateMergeRequest),
+    autoMergeOffered: Boolean(n.availableAutoMergeStrategies?.length),
     sha: n.diffHeadSha ?? null,
     roles: [role],
   };

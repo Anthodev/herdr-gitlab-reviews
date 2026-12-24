@@ -5,7 +5,7 @@ import { fillPrompt, fillShell, envPairs, shellArgv } from "../mods/gitlab-revie
 
 test("config: button order keeps every button once, custom actions included", () => {
   const actions = [{ name: "x", command: "1" }, { id: "1", name: "y", command: "2" }, { id: "1", name: "z", command: "3" }];
-  const all = ["open", "checkout", "approve", "merge", "pipeline", "retry", "description", "comment", "threads", "copy", "action:2", "action:1", "action:3"];
+  const all = ["open", "checkout", "approve", "merge", "pipeline", "retry", "rebase", "ready", "description", "comment", "threads", "copy", "action:2", "action:1", "action:3"];
   const c = normalizeConfig({ actions, buttonOrder: "copy" });
   assert.deepEqual(c.actions.map((a) => a.id), ["2", "1", "3"]);
   assert.deepEqual(c.buttonOrder, all);
