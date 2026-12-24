@@ -22,7 +22,7 @@ review, approval or comment.</p>
   <a href="#development">Development</a>
 </p>
 
-<p align="center"><img src="preview.png" width="438" alt="The GitLab panel: All view with a Created group and an Assigned group, each merge request with its author's avatar, pipeline dot, branch, labels and approvals; the selected one shows Open, Checkout, Approve, Comment, copy link and Review with an agent"></p>
+<p align="center"><img src="preview.png" width="438" alt="The GitLab panel, All view: merge requests grouped under Needs you, In progress, Drafts and Approved, each with its author's avatar, status, pipeline, approvals and comments; the selected one also shows its other problems, branch, labels and action buttons"></p>
 
 > [!NOTE]
 > Early mod, built on Linux and used on Linux and macOS. The panel, the checkout (git and jj) and the rate limit
@@ -237,7 +237,7 @@ Commands reach the panel only while it shows.
 
 ## Configuration
 
-<p align="center"><img src="assets/settings.png" width="520" alt="The settings dialog: refresh delay, project or all projects, drafts, review requests, avatars, label filters, GitLab host, git remote and glab command"></p>
+<p align="center"><img src="assets/settings.png" width="520" alt="The settings dialog on its List tab: project or all projects, merge requests per list, drafts, review requests, label filters, status color and avatars; the other tabs are Buttons, Custom actions and General"></p>
 
 The gear at the top of the panel opens the settings, in four tabs: List, Buttons, Custom actions
 and General. They are saved to
