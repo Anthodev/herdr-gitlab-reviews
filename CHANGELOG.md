@@ -8,6 +8,8 @@ with its linked short hash, under Features, Fixes or Maintenance.
 
 ### Features
 
+- feat(gitlab-reviews): choose how many merge requests each list shows, up to 50 ([7ca543ef](https://github.com/Anthodev/herdr-gitlab-reviews/commit/7ca543efbd472de50e1b0fc09545b3bc933c8924))
+- feat(gitlab-reviews): choose whether to offer auto-merge, off by default ([a7296ec8](https://github.com/Anthodev/herdr-gitlab-reviews/commit/a7296ec81de37cab9b2d16eddcc6b12faef7dd8e))
 - feat(gitlab-reviews): say when a list stops at the 50 most recently updated merge requests ([4abce539](https://github.com/Anthodev/herdr-gitlab-reviews/commit/4abce539a270ce69444f4aff6b68520dcc29d1a4))
 - feat(gitlab-reviews): send a comment or a reply with Ctrl/Cmd+Enter, and keep an unsent comment when its dialog closes ([e7d8bd35](https://github.com/Anthodev/herdr-gitlab-reviews/commit/e7d8bd3556daefb830c24e7c31177a5a76ddb160))
 - feat(gitlab-reviews): rebase, mark as ready or set auto-merge when the status asks for it ([84c3c1d7](https://github.com/Anthodev/herdr-gitlab-reviews/commit/84c3c1d7688b9625ab3688c8f92543cf647746c9))
@@ -16,6 +18,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 
 ### Fixes
 
+- fix(gitlab-reviews): remove a merge request's dot when you select it ([3a0e6137](https://github.com/Anthodev/herdr-gitlab-reviews/commit/3a0e613724daa9178979a13ab6dffe7a47ad6deb))
 - fix(gitlab-reviews): approve only the commits you saw, keep your own actions off the badge, and say when your settings hide everything ([759d8558](https://github.com/Anthodev/herdr-gitlab-reviews/commit/759d8558cfc97502c1710db260e03ff421ce3d43))
 
 ### Maintenance
