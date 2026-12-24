@@ -10,6 +10,7 @@ export const PLACEHOLDERS = {
   url: ["MR_URL", (m) => m.url],
   branch: ["MR_BRANCH", (m) => m.branch],
   target: ["MR_TARGET", (m) => m.target],
+  pipeline_url: ["MR_PIPELINE_URL", (m) => m.pipelineUrl ?? ""],
   project: ["MR_PROJECT", (m) => m.project],
   author: ["MR_AUTHOR", (m) => m.author],
   host: ["MR_HOST", (_m, ctx) => ctx?.host ?? ""],

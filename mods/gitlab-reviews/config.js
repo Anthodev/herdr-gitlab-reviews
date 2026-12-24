@@ -16,6 +16,8 @@ export const BUTTONS = [
   ["checkout", "Check out the branch"],
   ["approve", "Approve"],
   ["merge", "Merge"],
+  ["pipeline", "Open the pipeline"],
+  ["retry", "Retry the failed pipeline"],
   ["description", "Read the description"],
   ["comment", "Comment"],
   ["threads", "Read the open threads"],

@@ -5,7 +5,7 @@ import { fillPrompt, fillShell, envPairs, shellArgv } from "../mods/gitlab-revie
 
 test("config: button order keeps every button once, custom actions included", () => {
   const actions = [{ name: "x", command: "1" }, { id: "1", name: "y", command: "2" }, { id: "1", name: "z", command: "3" }];
-  const all = ["open", "checkout", "approve", "merge", "description", "comment", "threads", "copy", "action:2", "action:1", "action:3"];
+  const all = ["open", "checkout", "approve", "merge", "pipeline", "retry", "description", "comment", "threads", "copy", "action:2", "action:1", "action:3"];
   const c = normalizeConfig({ actions, buttonOrder: "copy" });
   assert.deepEqual(c.actions.map((a) => a.id), ["2", "1", "3"]);
   assert.deepEqual(c.buttonOrder, all);
@@ -68,6 +68,8 @@ test("template: prompt is filled, shell gets quoted variables only", () => {
   assert.equal(fillPrompt("Review {ref} {url} on {branch} {unknown}", mr, {}), "Review !12 https://h/g/p/-/merge_requests/12 on feat/a {unknown}");
   assert.equal(fillShell("glab mr diff {iid} > /tmp/{branch}.diff"), 'glab mr diff "$MR_IID" > /tmp/"$MR_BRANCH".diff');
   assert.ok(envPairs(mr, { host: "h", root: "/r" }).includes("MR_TITLE=Fix $(rm -rf ~) `x`"));
+  assert.equal(fillPrompt("Fix {pipeline_url}.", { ...mr, pipelineUrl: "https://h/p/1" }, {}), "Fix https://h/p/1.");
+  assert.ok(envPairs(mr, {}).includes("MR_PIPELINE_URL="));
   const argv = shellArgv("echo {title}", mr, { root: "/r" });
   assert.equal(argv[0], "env");
   const script = argv.at(-1);

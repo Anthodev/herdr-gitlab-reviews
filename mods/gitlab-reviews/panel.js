@@ -8,7 +8,7 @@ import { groupAll, pipelineFact, plural } from "./status.js";
 import { changeId } from "./changes.js";
 import { checkout } from "./repo.js";
 import { resolveHere, hostVerdict, inside, addHost } from "./detect.js";
-import { glab, openUrl, setApproval, resolveThreads, offerWorktreeRemoval, mergeMr, runCustom, toast, message } from "./actions.js";
+import { glab, openUrl, setApproval, resolveThreads, offerWorktreeRemoval, mergeMr, retryPipeline, runCustom, toast, message } from "./actions.js";
 import { actionIcon } from "./icons.js";
 import { location } from "./location.js";
 import { blockShown } from "./visibility.js";
@@ -52,7 +52,7 @@ function errorHint(error) {
 
 function failTitle(m, what) {
   if (what === "checkout") return "Checkout failed";
-  if (what === "open") return "Could not open the browser";
+  if (what === "open" || what === "pipeline") return "Could not open the browser";
   return `!${m.iid}: ${what.startsWith("custom:") ? "action" : what} failed`;
 }
 
@@ -323,6 +323,13 @@ export class Panel {
     cx.spawn(async (cx) => {
       try {
         if (what === "open") await openUrl(m.url);
+        else if (what === "pipeline") await openUrl(m.pipelineUrl);
+        else if (what === "retry") {
+          await retryPipeline(cfg, ctx, m);
+          markOwn(ctx.host, m);
+          toast(`!${m.iid}: pipeline retried`, m.title, "success");
+          this.fetch(cx);
+        }
         else if (what === "checkout") toast(`!${m.iid} checked out`, await checkout(exec, { root: ctx.root, vcs: ctx.vcs }, ctx.remote, m, ctx.on), "success");
         else if (what === "approve" || what === "unapprove") {
           await setApproval(cfg, ctx, m, what === "approve");
@@ -372,7 +379,7 @@ export class Panel {
     if (!m) return;
     if (what === "checkout" && !this.canCheckout(m)) return;
     if ((what === "approve" && !m.canApprove) || (what === "comment" && !m.canComment) || (what === "unapprove" && !m.approvedByMe)) return;
-    if (what === "threads" && !m.openThreads) return;
+    if ((what === "threads" && !m.openThreads) || (what === "pipeline" && !m.pipelineUrl) || (what === "retry" && !m.canRetry)) return;
     if (what === "merge" && !canMergeNow(m, this.cfg.mergeCi)) return;
     this.act(m, what, cx);
   }
@@ -498,6 +505,8 @@ export class Panel {
       checkout: [b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })],
       approve: m.canApprove || m.approvedByMe ? [approval] : [],
       merge: m.canMerge && (cfg?.mergeOthers || m.roles.includes("author")) ? [merge] : [],
+      pipeline: m.pipelineUrl ? [b("pipeline", "icons/timeline", "Open the pipeline in the browser")] : [],
+      retry: m.canRetry ? [b("retry", "icons/reload", "Retry the pipeline's failed and canceled jobs")] : [],
       description: [b("description", "icons/file-text", "Read the description")],
       comment: m.canComment ? [b("comment", "comment", "Add a comment")] : [],
       threads: m.openThreads ? [b("threads", "icons/messages", `Read the ${plural(m.openThreads, "open thread")}, reply or resolve`)] : [],

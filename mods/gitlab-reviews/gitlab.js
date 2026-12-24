@@ -1,4 +1,5 @@
 import { isRateLimited, rateLimitText } from "./ratelimit.js";
+import { linkUrl } from "./markdown.js";
 
 export const VIEWS = [["all", "All"], ["created", "Created"], ["assigned", "Assigned"]];
 export const PAGE = 50;
@@ -39,7 +40,8 @@ const MY_REVIEW_NOTES = `
 // Asked in a second query: with MR_FIELDS they go over GitLab's complexity limit (250), and an
 // instance without one of them (an older GitLab, the Community Edition) refuses the whole query.
 const FACTS = ["detailedMergeStatus", "approvalsRequired", "approvalsLeft", "resolvableDiscussionsCount", "resolvedDiscussionsCount",
-  "autoMergeEnabled", "mergeTrainIndex", "rebaseInProgress", "mergeError", "mergeAfter", "diffHeadSha"];
+  "autoMergeEnabled", "mergeTrainIndex", "rebaseInProgress", "mergeError", "mergeAfter", "diffHeadSha",
+  "ci: headPipeline { id path retryable project { fullPath } userPermissions { updatePipeline } }"];
 
 function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "") {
   const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
@@ -57,7 +59,7 @@ function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "")
 export const buildQuery = (cfg) => listsQuery(cfg, MR_FIELDS, MY_REVIEW_NOTES);
 export const buildFactsQuery = (cfg, skip = new Set()) => listsQuery(cfg, `iid project { fullPath } ${FACTS.filter((f) => !skip.has(f)).join(" ")}`);
 
-export const missingFields = (r) => FACTS.filter((f) => `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.includes(`Field '${f}' doesn't exist`));
+export const missingFields = (r) => FACTS.filter((f) => f.match(/\w+/g).some((name) => `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.includes(`Field '${name}' doesn't exist`)));
 
 /** The facts, asked again without the fields this instance does not have. skip: key → those fields, kept by the caller. */
 export async function askFacts(cfg, skip, key, ask) {
@@ -89,6 +91,14 @@ export function mergeArgs(host, mr) {
   const a = ["api", "-X", "PUT"];
   if (host) a.push("--hostname", host);
   a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}/merge`, "-f", `sha=${mr.sha}`);
+  return a;
+}
+
+// The pipeline of a fork's merge request may belong to the fork.
+export function retryArgs(host, mr) {
+  const a = ["api", "-X", "POST"];
+  if (host) a.push("--hostname", host);
+  a.push(`projects/${projectId(mr.pipelineProject)}/pipelines/${mr.pipelineId}/retry`);
   return a;
 }
 
@@ -173,6 +183,8 @@ const keyOf = (n) => `${n.project?.fullPath ?? "?"}!${n.iid}`;
 
 export function normalizeMr(n, role, me) {
   const approvedBy = (n.approvedBy?.nodes ?? []).map((u) => u.username);
+  const pipeline = n.headPipeline?.status ? String(n.headPipeline.status).toLowerCase() : null, ci = n.ci;
+  const pipelineId = /\d+$/.exec(ci?.id ?? "")?.[0] ?? null;
   return {
     key: keyOf(n),
     iid: String(n.iid),
@@ -190,8 +202,12 @@ export function normalizeMr(n, role, me) {
     authorName: n.author?.name ?? n.author?.username ?? "",
     authorAvatar: n.author?.avatarUrl ?? null, // may be a path
     labels: (n.labels?.nodes ?? []).map((l) => ({ title: l.title, color: l.color ?? null, textColor: l.textColor ?? null })),
-    pipeline: n.headPipeline?.status ? String(n.headPipeline.status).toLowerCase() : null,
+    pipeline,
     pipelineWarnings: Boolean(n.headPipeline?.warnings),
+    pipelineId,
+    pipelineProject: ci?.project?.fullPath ?? n.project?.fullPath ?? "",
+    pipelineUrl: ci?.path ? linkUrl(ci.path, n.webUrl ?? "") : null,
+    canRetry: Boolean(pipelineId && ci.retryable && ci.userPermissions?.updatePipeline) && ["failed", "canceled"].includes(pipeline),
     approvedBy,
     approvedByMe: Boolean(me) && approvedBy.includes(me),
     reviewers: (n.reviewers?.nodes ?? []).map((r) => ({ username: r.username, state: r.mergeRequestInteraction?.reviewState ?? "UNREVIEWED" })),

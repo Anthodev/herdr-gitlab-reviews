@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, replyArgs, openThreads, noteArgs, usersArgs, usersFrom, mentionAt, fitsSearch, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
+import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, retryArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, replyArgs, openThreads, noteArgs, usersArgs, usersFrom, mentionAt, fitsSearch, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
 
 test("parseRemote: ssh, scp, https, ports, subgroups", () => {
   assert.deepEqual(parseRemote("git@gitlab.com:group/proj.git"), { host: "gitlab.com", path: "group/proj" });
@@ -131,6 +131,22 @@ test("the merge facts come from a second answer, and may be missing", () => {
   assert.deepEqual(gone, ["mergeTrainIndex"]);
   assert.doesNotMatch(buildFactsQuery(cfg, new Set(gone)), /mergeTrainIndex/);
   assert.deepEqual(missingFields({ code: 1, stderr: "401" }), []);
+});
+
+test("the pipeline: its address, and a retry when it failed and you may", () => {
+  const ci = { id: "gid://gitlab/Ci::Pipeline/42", path: "/fork/p/-/pipelines/42", retryable: true, project: { fullPath: "fork/p" }, userPermissions: { updatePipeline: true } };
+  const of = (status, extra = {}) => fromResponse({ data: { currentUser: { username: "me", authored: { nodes: [node(1, { headPipeline: { status }, ci: { ...ci, ...extra } })] } } } }).mrs[0];
+  const m = of("FAILED");
+  assert.deepEqual([m.pipelineUrl, m.canRetry], ["https://h/fork/p/-/pipelines/42", true]);
+  assert.deepEqual(retryArgs("h", m), ["api", "-X", "POST", "--hostname", "h", "projects/fork%2Fp/pipelines/42/retry"]);
+  assert.equal(of("SUCCESS").canRetry, false);
+  assert.equal(of("FAILED", { retryable: false }).canRetry, false);
+  assert.equal(of("FAILED", { userPermissions: { updatePipeline: false } }).canRetry, false);
+  const none = fromResponse({ data: { currentUser: { username: "me", authored: { nodes: [node(1, { headPipeline: null, ci: null })] } } } }).mrs[0];
+  assert.deepEqual([none.pipelineUrl, none.canRetry], [null, false]);
+  const [gone] = missingFields({ code: 1, stdout: "Field 'retryable' doesn't exist on type 'Pipeline'" });
+  assert.match(gone, /^ci: /);
+  assert.doesNotMatch(buildFactsQuery({ scope: "all" }, new Set([gone])), /headPipeline/);
 });
 
 test("canMergeNow: allowed, mergeable, at a known commit", () => {

@@ -80,6 +80,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   request can also offer to remove its worktree (`offerWorktreeRemoval`). A comment is a plain note on the merge request, not on a line.
   Typing `@` in it suggests the project's users: `↑` `↓` to move, `Enter`, `Tab` or a click to pick,
   `Esc` to close the list.
+- **Pipeline.** Open it in the browser, or retry its failed and canceled jobs when GitLab says you
+  may. `{pipeline_url}` gives it to a custom action, to have an agent fix it (below).
 - **Open threads.** Read them in a floating window, with their file and line, reply to one or resolve
   it. `Esc` closes the window unless a reply is being written.
 - **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
@@ -220,7 +222,7 @@ the palette):
 | `gitlab-reviews.update` | ask GitHub for the latest release now, and install it if it is newer |
 | `gitlab-reviews.view:all`, `view:created`, `view:assigned` | switch view |
 | `gitlab-reviews.next`, `gitlab-reviews.prev` | move the selection |
-| `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `merge`, `description`, `comment`, `threads`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
+| `gitlab-reviews.act:<action>` | act on the selection: `open`, `checkout`, `approve`, `unapprove`, `merge`, `pipeline`, `retry`, `description`, `comment`, `threads`, `copy`, `custom:<n>` (the n-th custom action, from 0) |
 
 ```json
 { "global": { "ctrl-alt-g": "gitlab-reviews.view:assigned", "ctrl-alt-a": "gitlab-reviews.act:custom:0" } }
@@ -245,7 +247,7 @@ and General. They are saved to
 | `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
 | `statusMark` | `"bar"` | how a merge request shows its status color: `"bar"` on its left, `"fill"` its background, or `"both"` |
 | `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
-| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"description"`, `"comment"`, `"threads"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
+| `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"`, `"pipeline"`, `"retry"`, `"description"`, `"comment"`, `"threads"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
 | `mergeOthers` | `true` | show the Merge button on merge requests you didn't create; `false`: only on yours. The merge command still works |
 | `mergeCi` | `"any"` | the pipeline Merge asks for, command included: `"any"`: whatever its state; `"warnings"`: it passed, with or without warnings; `"passed"`: it passed without warnings. Without a pipeline, Merge stays available. It never bypasses GitLab: a project that requires a successful pipeline still refuses |
 | `resolveOnApprove` | `false` | approving also resolves all the merge request's open threads, the ones others opened included |
@@ -305,19 +307,30 @@ no longer has on disk starts over. Only `claude` and `pi` can do it: other agent
 each time.
 
 Placeholders, in prompts and commands: `{iid}`, `{ref}` (`!12`), `{title}`, `{url}`, `{branch}`,
-`{target}`, `{project}`, `{author}`, `{host}` and `{folder}` (the repository's root).
+`{target}`, `{pipeline_url}` (empty without a pipeline), `{project}`, `{author}`, `{host}` and
+`{folder}` (the repository's root). To have an agent fix a failed pipeline, for instance:
+
+```json
+{
+  "name": "Fix the pipeline",
+  "icon": "tool",
+  "kind": "agent",
+  "showOn": "mine",
+  "command": "The pipeline of {ref} ({branch}) failed: {pipeline_url}. Read its failed jobs' logs with `glab`, find the cause and fix it. Don't push."
+}
+```
 
 In a prompt they are replaced by their value. In a shell command they become quoted variables
 (`{branch}` → `"$MR_BRANCH"`) whose values come through the environment, so a title holding `$(…)`
 or quotes never runs: don't quote them again. The variables are `MR_IID`, `MR_REF`, `MR_TITLE`,
-`MR_URL`, `MR_BRANCH`, `MR_TARGET`, `MR_PROJECT`, `MR_AUTHOR`, `MR_HOST` and `MR_FOLDER`, also
-usable directly. Actions run in the repository's root when there is one.
+`MR_URL`, `MR_BRANCH`, `MR_TARGET`, `MR_PIPELINE_URL`, `MR_PROJECT`, `MR_AUTHOR`, `MR_HOST` and
+`MR_FOLDER`, also usable directly. Actions run in the repository's root when there is one.
 
 ## Privacy
 
 The mod keeps no token. It runs `glab api graphql` for the lists and for the users an `@` in a
 comment suggests (what you type after it is the search), `glab api -X POST` on
-`…/approve`, `…/unapprove` and `…/notes` and `-X PUT` on `…/merge` for the actions, a plain
+`…/approve`, `…/unapprove`, `…/notes` and a pipeline's `…/retry`, and `-X PUT` on `…/merge` for the actions, a plain
 `glab api` for a description you open, a read of `…/discussions` when you open the threads, `-X POST`
 on a thread's `…/notes` when you reply and `-X PUT` on it when you resolve it (on each open one when
 you approve with `resolveOnApprove` on), and `git` and `jj` in your repository.
@@ -462,7 +475,7 @@ already exists fails: tags are never moved to make a run pass.
 | `template.js` | placeholders for prompts and shell commands (pure) |
 | `config.js` | settings defaults and validation (pure) |
 | `icons.js` | a custom action's icon: name check, default, suggestions, search (pure) |
-| `actions.js` | browser, approve, merge, description, comment, threads, custom actions |
+| `actions.js` | browser, approve, merge, pipeline, description, comment, threads, custom actions |
 | `settings.js`, `comment.js`, `description.js`, `threads.js` | the dialogs, the description and threads windows |
 | `resize.js`, `size.js` | the corner that resizes them, and its arithmetic (pure) |
 | `markdown.js` | a description prepared for the preview, and its links (pure) |
