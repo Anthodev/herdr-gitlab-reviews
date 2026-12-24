@@ -14,6 +14,7 @@ review, approval or comment.</p>
 </p>
 
 <p align="center">
+  <a href="#features">Features</a> ·
   <a href="#install">Install</a> ·
   <a href="#place-it-in-your-layout">Layout</a> ·
   <a href="#usage">Usage</a> ·
@@ -48,60 +49,45 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 
 ## Features
 
-- **A status in a word.** Each merge request takes two lines: its title, then where it stands
-  (Ready, Conflicts, CI failed, Threads, Review…), the most actionable problem first. Its other
-  problems are icons beside it; every status explains itself in a tooltip. The status color is a bar
-  on the left, the background, or both (a setting).
-- **Grouped by whose turn it is.** Needs you (what you can merge first, then by priority, oldest
-  first), In progress (GitLab is working on it), Waiting on others, Drafts, and Approved (the
-  others' you approved). A reviewer's turn is their review; whatever only the author can fix is not.
-- **A badge when something moved.** The button's icon gets a blue dot when a merge request of yours,
-  on any project of the instance, moves to another group (In progress → Needs you, say), or when a
-  new one needs you. Showing the panel removes it: the merge requests that moved have a dot, and the
-  ones the list doesn't show (another project, view or filter) are under "Also changed", a click
-  away from the browser. A dot goes when you select its merge request, or all at once when you hide
-  the panel. A merged or closed one leaves the list without a badge,
-  and what you do from the panel doesn't count.
-- **Three views and a filter.** All, Created (yours, self-assigned too) and Assigned (what others
-  created and waits on you, review requests included by a setting), with their counts. In All, the
-  others' merge requests name their author and your avatar is ringed (your initials filled) in the accent color. The filter
-  button lists the statuses in the view: click some to keep only those.
-- **The rest at a glance.** The author's avatar (initials until it is downloaded, or when it can't
-  be), the last update, the ticket named in the title, the pipeline, the approvals (given/required)
-  and the comments. Selected, a merge request shows its full title, its other problems in words,
-  branch → target, its labels in their GitLab colors, and its actions.
-- **Checkout.** In a jj repository: fetch the bookmark, track it and `jj new` on it. In a git one:
-  fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
-  comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).
-- **Approve, unapprove, merge, comment.** Shown only when GitLab says you may. Approving, removing
-  your approval and merging take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now
-  and follows the merge request's squash and branch deletion options. Approving and merging are
-  refused if commits were pushed since the last refresh. Two settings go further: Merge can wait for a pipeline that passed
-  (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). Approving someone else's merge
-  request can also offer to remove its worktree (`offerWorktreeRemoval`). A comment is a plain note on the merge request, not on a line.
-  Typing `@` in it suggests the project's users: `↑` `↓` to move, `Enter`, `Tab` or a click to pick,
-  `Esc` to close the list. `Ctrl+Enter` (`Cmd+Enter` on macOS) sends a comment or a reply to a thread.
-  A comment closed with `Esc` or a click outside is kept for the next time; Discard drops it.
-- **Pipeline.** Open it in the browser, or retry its failed and canceled jobs when GitLab says you
-  may. `{pipeline_url}` gives it to a custom action, to have an agent fix it (below).
-- **The button its status asks for.** Behind its target: rebase it on GitLab. A draft: mark it as
-  ready. Checks still running: set auto-merge, in Merge's place, once you turn it on (`enableAutoMerge`). Rebase and ready show on merge requests you created or
-  are assigned to, and all three take a second click.
-- **Open threads.** Read them in a floating window, with their file and line, reply to one or resolve
-  it. `Esc` closes the window unless a reply is being written.
-- **Description.** Read it as rendered Markdown in a floating window you can move; `Esc` closes it.
-- **Resizable windows.** Drag the bottom right corner of the description, the threads, the comment
-  dialog or the settings: each keeps its size. Double-click the corner for the default size.
-  Images show as links.
-- **Custom actions.** Start an agent with a prompt, or run a shell command, for the selected merge
-  request, with its number, branch or URL filled in. A "Review with an agent" action comes set up.
-- **Open in the browser, copy the link.**
-- **Filters.** Drafts on or off, labels to keep, labels to hide, this project or all of them.
-- **Quiet.** One request per refresh, none while the panel is hidden, and a pause with "paused
-  until HH:MM" when GitLab's rate limit answers.
-- **Updates itself, when you say so.** A new release shows as a bar in the panel; Update installs it.
-- **Any machine.** In a space on another machine, `glab`, `git` and `jj` run there; the browser
-  opens here.
+### See what needs you
+
+- **One status per merge request**: Ready, Conflicts, CI failed, Threads, Review… The most urgent
+  problem comes first, and a tooltip explains it.
+- **Grouped by whose turn it is**: Needs you, In progress, Waiting on others, Drafts, Approved.
+- **A badge on the panel's button** when one of your merge requests changes group, on any project.
+- **Three views**: All, Created and Assigned, with a filter by status.
+- **Key facts on each row**: author, ticket, last update, pipeline, approvals and comments.
+
+[How groups, statuses and the badge work](#groups-and-statuses)
+
+### Act on it
+
+- **Check out** the branch, with git or jj.
+- **Approve, remove your approval or merge**, with a second click to confirm.
+- **Rebase, mark as ready or set auto-merge** when the status asks for it. Auto-merge is off by default.
+- **Open the pipeline**, or retry its failed jobs.
+- **Read the description and the open threads** in floating windows, reply to a thread or resolve it.
+- **Comment**, with `@` to mention the project's users.
+- **Open it in the browser** or copy its link.
+
+[What each action does](#actions)
+
+### Make it yours
+
+- **Custom actions**: start an agent with a prompt, or run a shell command, on the selected merge
+  request. An agent action can resume its earlier session. "Review with an agent" comes set up.
+- **Buttons**: hide the ones you don't use and reorder the rest by drag and drop.
+- **List**: this project or all of them, how many merge requests, drafts, and labels to keep or hide.
+- **Merge rules**: ask for a pipeline that passed, or hide Merge on other people's merge requests.
+
+[All the settings](#configuration)
+
+### Leave it running
+
+- **Light on GitLab**: the list stops refreshing while the panel is hidden, and pauses when GitLab's
+  rate limit answers ([details](#performance-and-rate-limits)).
+- **Updates on your click**: a bar in the panel announces a new release and installs it.
+- **Works on remote spaces**: `glab`, `git` and `jj` run on the space's machine, the browser opens on yours.
 
 ## Install
 
@@ -234,6 +220,70 @@ the palette):
 ```
 
 Commands reach the panel only while it shows.
+
+### Groups and statuses
+
+| Group | Holds |
+|---|---|
+| Needs you | what you can act on: ready to merge first, then by priority, oldest first |
+| In progress | GitLab is working on it, a running pipeline for instance |
+| Waiting on others | someone else has to act |
+| Drafts | every draft |
+| Approved | other people's merge requests you approved |
+
+As a reviewer, your turn is your review. What only the author can fix waits on others.
+
+A row shows its main status in a word and its other problems as icons. Select it to read those
+problems in words, with the full title, branch → target and the labels in their GitLab colors.
+
+Created lists your merge requests, self-assigned ones too. Assigned lists what others created and
+waits on you, review requests included unless you turn them off. In All, other people's merge
+requests name their author, and your own avatar has a ring in the accent color.
+
+### The badge
+
+The button's icon gets a blue dot when one of your merge requests moves to another group, or when a
+new one needs you. It watches all your projects on the instance.
+
+- Showing the panel removes the badge. The merge requests that moved then have a dot of their own.
+- The ones your list doesn't show, because of the project, view or filter, are under "Also changed".
+  Click one to open it in the browser.
+- A dot goes when you select its merge request. Hiding the panel clears them all.
+- What you do from the panel doesn't count, nor does a merge request that was merged or closed.
+
+### Actions
+
+An action that needs a GitLab permission shows only when you have it.
+
+**Checkout.** With jj, it fetches the bookmark, tracks it and runs `jj new` on it. With git, it
+fetches and switches to a tracking branch, fast-forwarded if it already exists. A fork's merge
+request goes into `mr-<iid>`, with git only.
+
+**Approve and merge.** Approving, removing your approval and merging take a second click or key
+press within 4 seconds.
+
+- Merge is grayed out until GitLab can merge. It follows the merge request's squash and branch deletion options.
+- Approving and merging are refused if commits were pushed since the last refresh.
+- Settings can make Merge wait for a pipeline that passed (`mergeCi`), resolve all the threads when
+  you approve (`resolveOnApprove`), or offer to remove the worktree (`offerWorktreeRemoval`).
+
+**Rebase, ready and auto-merge.** Rebase shows when the branch is behind its target, and Mark as
+ready on a draft, if you created the merge request or are assigned to it. Auto-merge takes Merge's
+place while checks run, once `enableAutoMerge` is on. All three take a second click.
+
+**Pipeline.** Retry runs the failed and canceled jobs again.
+
+**Comment.** It is a plain note on the merge request, not on a line of the diff.
+
+- `@` suggests the project's users: `↑` `↓` to move, `Enter`, `Tab` or a click to pick, `Esc` to close the list.
+- `Ctrl+Enter` (`Cmd+Enter` on macOS) sends a comment or a reply to a thread.
+- `Esc` or a click outside keeps your draft for next time. Discard drops it.
+
+**Threads and description.** Threads come with their file and line. The description is rendered
+Markdown, with images as links. `Esc` closes either window, unless you are writing a reply.
+
+**Window sizes.** Drag the bottom right corner of the description, the threads, the comment dialog
+or the settings. Each keeps its size. Double-click the corner for the default one.
 
 ## Configuration
 
