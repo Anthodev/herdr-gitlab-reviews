@@ -59,7 +59,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   on any project of the instance, moves to another group (In progress → Needs you, say), or when a
   new one needs you. Showing the panel removes it: the merge requests that moved have a dot, and the
   ones the list doesn't show (another project, view or filter) are under "Also changed", a click
-  away from the browser. A merged or closed one leaves the list without a badge,
+  away from the browser. A dot goes when you select its merge request, or all at once when you hide
+  the panel. A merged or closed one leaves the list without a badge,
   and what you do from the panel doesn't count.
 - **Three views and a filter.** All, Created (yours, self-assigned too) and Assigned (what others
   created and waits on you, review requests included by a setting), with their counts. In All, the

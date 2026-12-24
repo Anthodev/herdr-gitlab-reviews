@@ -85,7 +85,7 @@ export class Panel {
     this.forceNext = false;
     this.skip = new Map(); // holdKey → the facts this instance does not have
     this.filtering = false; this.picked = new Set();
-    this.marks = new Map(); // change id → change, until the panel is hidden
+    this.marks = new Map(); // change id → change, until it is selected or the panel is hidden
     this.held = new Map(); // holdKey → { until, level }: no request before `until`, after a 429
     this.refreshing = false;
     this.version = null;
@@ -395,12 +395,18 @@ export class Panel {
     this.act(m, what, cx);
   }
 
+  // Unfolded, its change is seen.
+  select(m) {
+    this.selected = m.key;
+    this.marks.delete(changeId(this.ctx?.host, m));
+  }
+
   move(delta) {
     const rows = this.shown;
     if (!rows.length) return;
     const at = rows.findIndex((m) => m.key === this.selected);
     const next = at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + delta));
-    this.selected = rows[next].key;
+    this.select(rows[next]);
     this.scroll.scroll_to_item(next);
   }
 
@@ -461,7 +467,7 @@ export class Panel {
       .child(div().px(4).text_color(t.muted).child("Also changed"))
       .children(marks.map((c) => h_flex().id(`glr-c-${c.id}`).flex_none().h(22).px(4).gap(7).items_center().rounded(5).cursor_pointer().hover((s) => s.bg(t.hover))
         .tooltip(`Open ${c.project}!${c.iid} in the browser`)
-        .on_click((_e, cx) => { cx.spawn(async () => { try { await openUrl(c.url); } catch (e) { toast("Could not open the browser", message(e), "error"); } }); })
+        .on_click((_e, cx) => { this.marks.delete(c.id); cx.notify(); cx.spawn(async () => { try { await openUrl(c.url); } catch (e) { toast("Could not open the browser", message(e), "error"); } }); })
         .child(this.dot(t, `glr-cd-${c.id}`))
         .child(div().flex_none().text_color(t.muted).child(`${c.project.split("/").pop()}!${c.iid}`))
         .child(div().flex_1().min_w(0).truncate().child(c.title))));
@@ -562,7 +568,7 @@ export class Panel {
     const bg = sel ? fill("29") ?? t.selected : fill("1c"), over = fill("29") ?? t.hover;
     return h_flex().id(`glr-${m.key}`).flex_none().items_stretch().rounded(5).overflow_hidden().cursor_pointer()
       .when(Boolean(bg), (el) => el.bg(bg)).when(!sel, (el) => el.hover((s) => s.bg(over)))
-      .on_click((_e, cx) => { this.selected = sel ? null : m.key; this.handle.focus(); cx.notify(); })
+      .on_click((_e, cx) => { if (sel) this.selected = null; else this.select(m); this.handle.focus(); cx.notify(); })
       .child(div().flex_none().w(3).when(bar, (el) => el.bg(color)))
       .child(h_flex().flex_1().min_w(0).items_start().py(5).pl(7).pr(8).gap(8)
         .child(this.avatar(t, m))
