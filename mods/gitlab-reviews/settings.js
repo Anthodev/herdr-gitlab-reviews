@@ -256,7 +256,9 @@ export class SettingsDialog {
         toggle(t, "glr-s-worktree", this.offerWorktreeRemoval, (cx) => { this.offerWorktreeRemoval = !this.offerWorktreeRemoval; cx.notify(); })))
       .child(this.row(t, "Merge when the pipeline is", "Passed: without warnings. Without a pipeline, you can always merge. GitLab's own rules still apply.",
         segmented(t, "glr-s-merge-ci", [["any", "Any"], ["warnings", "Warnings"], ["passed", "Passed"]], this.mergeCi, (c, cx) => { this.mergeCi = c; cx.notify(); })))
-      .child(this.row(t, "Offer auto-merge", "In Merge's place while checks run. Only when the pipeline setting above is Any.",
+      .child(this.row(t, "Enable auto-merge", this.mergeCi === "any"
+        ? "Replaces Merge while checks run. Needs \"Merge when the pipeline is\" on Any."
+        : "No effect for now: needs \"Merge when the pipeline is\" on Any.",
         toggle(t, "glr-s-auto-merge", this.offerAutoMerge, (cx) => { this.offerAutoMerge = !this.offerAutoMerge; cx.notify(); })))
       .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",
         toggle(t, "glr-s-merge-others", this.mergeOthers, (cx) => { this.mergeOthers = !this.mergeOthers; cx.notify(); })))
