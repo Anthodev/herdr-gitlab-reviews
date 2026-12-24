@@ -1,10 +1,12 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme } from "herdr";
+import { theme, window } from "herdr";
 import { ICON } from "./store.js";
 
 /** @returns {Record<string, any>} */
 export const colors = () => theme();
+
+export const sendKey = () => `${window()?.platform === "macos" ? "Cmd" : "Ctrl"}+Enter`;
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
 export const hex = (c, fallback) => (HEX.test(String(c ?? "")) ? c : fallback);

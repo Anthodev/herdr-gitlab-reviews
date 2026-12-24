@@ -1,13 +1,13 @@
 import { div, image } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, setShared, checking, keys } from "herdr";
-import { KEY, loadConfig, markOwn } from "./store.js";
+import { KEY, loadConfig, markOwn, readDraft, saveDraft } from "./store.js";
 import { parseConfig } from "./config.js";
 import { addNote, findUsers, toast, message } from "./actions.js";
 import { mentionAt, fitsSearch } from "./gitlab.js";
 import { absoluteAvatar, initials } from "./avatar.js";
 import { AvatarCache } from "./avatar-cache.js";
-import { button, colors } from "./ui.js";
+import { button, colors, sendKey } from "./ui.js";
 
 const MENTION_KEYS = ["up", "down", "enter", "tab", "escape"];
 let boundKeys = null;
@@ -25,16 +25,29 @@ export class CommentDialog {
   init(p, cx) {
     this.p = p;
     this.sending = false; this.error = null;
-    this.text = TextareaState.new({ placeholder: "Write a comment (Markdown)…", rows: 6 });
+    this.body = p.mr ? readDraft(p.ctx?.host, p.mr) : "";
+    this.text = TextareaState.new({ placeholder: "Write a comment (Markdown)…", value: this.body, rows: 6 });
+    this.text.set_selected_range({ start: this.body.length, end: this.body.length });
     this.mention = null; this.users = []; this.at = 0; this.dismissed = null;
     this.avatars = new AvatarCache();
-    this.text.on("change", (_e, cx) => { this.error = null; this.suggest(cx); cx.notify(); });
+    this.text.on("change", (_e, cx) => { this.error = null; this.keepSoon(cx); this.suggest(cx); cx.notify(); });
+    this.text.on("submit", (e, cx) => { if (e?.secondary) { this.send(cx); cx.notify(); } });
     this.cfg = parseConfig(null);
     if (checking()) return;
     bindMentionKeys(cx);
     cx.timer.every(500, (cx) => { if (this.cfg.avatars && this.users.length) this.avatars.pump(cx); });
     cx.spawn(async (cx) => { this.cfg = await loadConfig(); this.text.focus(); cx.notify(); });
   }
+
+  // Each write redraws every mod: not one per key.
+  keepSoon(cx) {
+    const body = this.body = this.text.value();
+    cx.spawn(async (cx) => { await cx.sleep(1000); if (this.body === body) this.close(); });
+  }
+
+  close() { if (this.p.mr) saveDraft(this.p.ctx?.host, this.p.mr, this.body); }
+
+  discard() { this.body = ""; this.close(); closeOverlay(this.p.overlay); }
 
   suggest(cx) {
     const m = mentionAt(this.text.value(), this.text.selected_range().end);
@@ -99,7 +112,7 @@ export class CommentDialog {
         markOwn(this.p.ctx?.host, mr);
         toast(`Comment added on !${mr.iid}`, mr.title, "success");
         setShared(KEY.stale, Date.now());
-        closeOverlay(this.p.overlay);
+        this.discard();
       } catch (e) { this.error = message(e); this.sending = false; cx.notify(); }
     });
   }
@@ -118,7 +131,7 @@ export class CommentDialog {
       .when(Boolean(this.error), (el) => el.child(div().text_size(12).text_color(t.ansi1).child(this.error)))
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().text_size(11.5).text_color(t.dim).child("Posted as you, through glab."))
-        .child(button(t, "glr-c-cancel", "Cancel", null, () => closeOverlay(this.p.overlay)))
-        .child(button(t, "glr-c-send", "Comment", "comment", (_e, cx) => this.send(cx), { primary: true, busy: this.sending })));
+        .child(button(t, "glr-c-cancel", "Discard", null, () => this.discard(), { tip: "Esc closes and keeps what you wrote" }))
+        .child(button(t, "glr-c-send", "Comment", "comment", (_e, cx) => this.send(cx), { primary: true, busy: this.sending, tip: sendKey() })));
   }
 }

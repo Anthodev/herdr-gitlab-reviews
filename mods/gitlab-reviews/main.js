@@ -24,6 +24,8 @@ export default class GitlabReviews extends View {
     this.resizer = FACES[p.dialog] === Face ? new Resizer(p) : null;
   }
 
+  async close() { this.face.close?.(); }
+
   render(cx) {
     const face = this.face.render(cx);
     return this.resizer ? this.resizer.render(face) : face;

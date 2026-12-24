@@ -6,7 +6,7 @@ import { openUrl, readThreads, replyTo, resolveThread, toast, message } from "./
 import { ago } from "./gitlab.js";
 import { plural } from "./status.js";
 import { previewMarkdown, linkUrl } from "./markdown.js";
-import { button, iconButton, colors } from "./ui.js";
+import { button, iconButton, colors, sendKey } from "./ui.js";
 
 export class ThreadsWindow {
   init(p, cx) {
@@ -29,6 +29,7 @@ export class ThreadsWindow {
 
   startReply(th, cx) {
     const text = TextareaState.new({ placeholder: "Write a reply (Markdown)…", rows: 3 });
+    text.on("submit", (e, cx) => { if (e?.secondary) this.send(th, cx); });
     this.replies.set(th.id, text);
     text.focus();
     cx.notify();
@@ -94,7 +95,7 @@ export class ThreadsWindow {
         .child(Textarea.new(reply).size_full().text_size(13))))
       .child(reply
         ? bar.child(button(t, id("cancel"), "Cancel", null, (_e, cx) => { this.endReply(th); cx.notify(); }, { disabled: Boolean(busy) }))
-          .child(button(t, id("send"), "Reply", "comment", (_e, cx) => this.send(th, cx), { primary: true, busy: busy === "reply", disabled: Boolean(busy) }))
+          .child(button(t, id("send"), "Reply", "comment", (_e, cx) => this.send(th, cx), { primary: true, busy: busy === "reply", disabled: Boolean(busy), tip: sendKey() }))
         : bar.when(this.p.mr.canComment, (el) => el.child(button(t, id("reply"), "Reply", "comment", (_e, cx) => this.startReply(th, cx), { disabled: Boolean(busy) })))
           .child(button(t, id("resolve"), "Resolve", "check", (_e, cx) => this.resolve(th, cx), { busy: busy === "resolve", disabled: Boolean(busy) })));
   }

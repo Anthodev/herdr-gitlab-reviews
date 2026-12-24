@@ -79,7 +79,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). Approving someone else's merge
   request can also offer to remove its worktree (`offerWorktreeRemoval`). A comment is a plain note on the merge request, not on a line.
   Typing `@` in it suggests the project's users: `↑` `↓` to move, `Enter`, `Tab` or a click to pick,
-  `Esc` to close the list.
+  `Esc` to close the list. `Ctrl+Enter` (`Cmd+Enter` on macOS) sends a comment or a reply to a thread.
+  A comment closed with `Esc` or a click outside is kept for the next time; Discard drops it.
 - **Pipeline.** Open it in the browser, or retry its failed and canceled jobs when GitLab says you
   may. `{pipeline_url}` gives it to a custom action, to have an agent fix it (below).
 - **The button its status asks for.** Behind its target: rebase it on GitLab. A draft: mark it as
@@ -342,7 +343,8 @@ With `avatars` on, it also downloads each author's and suggested user's avatar o
 from GitLab or from Gravatar where GitLab points, into
 `~/.config/herdr-app/data/gitlab-reviews/avatars/`. With `checkUpdates` on, it asks github.com when
 Herdr opens, then every 6 hours, which release of the mod is the latest, without any credential. Nothing else leaves your machine, and the
-settings file holds only the settings above.
+settings file holds only the settings above. A comment you haven't sent stays in Herdr's
+`~/.config/herdr-app/shared.json` until you send or discard it.
 
 A self-managed instance that hides avatars from visitors answers a sign-in page instead of an
 image: the mod checks the bytes, keeps nothing and shows initials. GitLab does so when its admin

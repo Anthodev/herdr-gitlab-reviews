@@ -13,6 +13,7 @@ export const KEY = {
   here: `${NAME}.here`,
   button: `${NAME}.button`, // { icon, tint } for a toolbar's button (Kumi), or null: its default
   changes: `${NAME}.changes`, // changes.js's state; `changed` is what no shown panel listed yet
+  drafts: `${NAME}.drafts`, // merge request → the comment being written
   hosts: `${NAME}.hosts`, // [host]: hosts GitLab's API answered for
   update: `${NAME}.update`,
   size: `${NAME}.size`, // .<dialog>: [width, height]; localStorage is per props, so per merge request
@@ -27,7 +28,16 @@ export const updateState = () => shared(KEY.update) ?? {};
 /** @returns {{ seen?: Record<string, any>, changed?: any[], own?: Record<string, number> } | null} */
 export const changesState = () => shared(KEY.changes) ?? null;
 
-export const markOwn = (host, mr) => setShared(KEY.changes, withOwn(changesState(), changeId(host, { key: `${mr.project}!${mr.iid}` })));
+const mrId = (host, mr) => changeId(host, { key: `${mr.project}!${mr.iid}` });
+export const markOwn = (host, mr) => setShared(KEY.changes, withOwn(changesState(), mrId(host, mr)));
+
+const drafts = () => /** @type {Record<string, string>} */ (shared(KEY.drafts) ?? {});
+export const readDraft = (host, mr) => drafts()[mrId(host, mr)] ?? "";
+
+export function saveDraft(host, mr, text) {
+  const { [mrId(host, mr)]: had = "", ...rest } = drafts(), next = text.trim() ? text : "";
+  if (next !== had) setShared(KEY.drafts, next ? { ...rest, [mrId(host, mr)]: next } : rest);
+}
 
 const slash = (p) => String(p ?? "").replace(/\\/g, "/");
 export const dataDir = () => `${slash(appHome())}/data`;
