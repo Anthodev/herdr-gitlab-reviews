@@ -25,9 +25,9 @@ review, approval or comment.</p>
 <p align="center"><img src="preview.png" width="438" alt="The GitLab panel: All view with a Created group and an Assigned group, each merge request with its author's avatar, pipeline dot, branch, labels and approvals; the selected one shows Open, Checkout, Approve, Comment, copy link and Review with an agent"></p>
 
 > [!NOTE]
-> Early mod, built and tried on Linux. The panel, the checkout (git and jj) and the rate limit
+> Early mod, built on Linux and used on Linux and macOS. The panel, the checkout (git and jj) and the rate limit
 > handling are tested against a fake `glab` and real repositories, not yet against every GitLab
-> version; macOS and Windows are untested. The screenshots use demo data.
+> version; Windows is untested, and CI runs on Linux only. The screenshots use demo data.
 
 ## About
 
@@ -149,7 +149,7 @@ Each [release](https://github.com/Anthodev/herdr-gitlab-reviews/releases) carrie
 ```sh
 curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.4.0/gitlab-reviews-v0.4.0.tar.gz
 curl -fsSLO https://github.com/Anthodev/herdr-gitlab-reviews/releases/download/v0.4.0/SHA256SUMS
-sha256sum -c SHA256SUMS
+sha256sum -c SHA256SUMS            # or, on an older macOS: shasum -a 256 -c SHA256SUMS
 tar -xzf gitlab-reviews-v0.4.0.tar.gz -C ~/.config/herdr-app/mods/
 herdr-app check ~/.config/herdr-app/mods/gitlab-reviews
 ```
