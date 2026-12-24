@@ -311,6 +311,10 @@ export class Panel {
       openOverlay({ mod: NAME, kind: "window", key: "glr-description", props: { dialog: "description", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
       return;
     }
+    if (what === "threads") {
+      openOverlay({ mod: NAME, kind: "window", key: "glr-threads", props: { dialog: "threads", mr: { iid: m.iid, project: m.project, title: m.title, url: m.url, canComment: m.canComment }, ctx: { host: ctx.host, root: ctx.root, on: ctx.on } } });
+      return;
+    }
     if (what === "copy") { cx.write_to_clipboard(m.url); toast("Copied", m.url); return; }
     const arming = `${what}:${m.key}`;
     if (["approve", "unapprove", "merge"].includes(what) && this.armed !== arming) { this.arm(arming, cx); return; }
@@ -368,6 +372,7 @@ export class Panel {
     if (!m) return;
     if (what === "checkout" && !this.canCheckout(m)) return;
     if ((what === "approve" && !m.canApprove) || (what === "comment" && !m.canComment) || (what === "unapprove" && !m.approvedByMe)) return;
+    if (what === "threads" && !m.openThreads) return;
     if (what === "merge" && !canMergeNow(m, this.cfg.mergeCi)) return;
     this.act(m, what, cx);
   }
@@ -495,6 +500,7 @@ export class Panel {
       merge: m.canMerge && (cfg?.mergeOthers || m.roles.includes("author")) ? [merge] : [],
       description: [b("description", "icons/file-text", "Read the description")],
       comment: m.canComment ? [b("comment", "comment", "Add a comment")] : [],
+      threads: m.openThreads ? [b("threads", "icons/messages", `Read the ${plural(m.openThreads, "open thread")}, reply or resolve`)] : [],
       copy: [b("copy", "link", "Copy the link")],
       ...Object.fromEntries((cfg?.actions ?? []).map((a, i) => [actionKey(a), actionShown(a, m.roles.includes("author")) ? [b(`custom:${i}`, actionIcon(a), `${a.name}: ${actionTip(a)}`)] : []])),
     };

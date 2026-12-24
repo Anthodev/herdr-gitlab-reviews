@@ -1,6 +1,6 @@
 import { exec, hc, run, notify, window, knownAgents, agents, terminals, spaces, panes, openOverlay } from "herdr";
 import { randomUUID } from "crypto";
-import { approveArgs, mergeArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, openThreadIds, usersArgs, usersFrom, THREADS_PAGE, glabError } from "./gitlab.js";
+import { approveArgs, mergeArgs, mrArgs, noteArgs, discussionsArgs, resolveArgs, replyArgs, openThreads, noteOf, usersArgs, usersFrom, THREADS_PAGE, glabError } from "./gitlab.js";
 import { findWorktree, forgetRemoved } from "./repo.js";
 import { inside } from "./detect.js";
 import { fillPrompt, shellArgv } from "./template.js";
@@ -32,21 +32,30 @@ export async function setApproval(cfg, ctx, mr, approve) {
   if (r.code !== 0) throw new Error(glabError(r, ctx.host));
 }
 
+async function ask(cfg, ctx, args) {
+  const r = await glab(cfg, args, { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
+  if (r.code !== 0) throw new Error(glabError(r, ctx.host));
+  return r.stdout;
+}
+
+export async function readThreads(cfg, ctx, mr) {
+  const threads = [];
+  for (let page = 1; ; page++) {
+    const list = JSON.parse(await ask(cfg, ctx, discussionsArgs(ctx.host, mr, page)));
+    threads.push(...openThreads(list));
+    if (list.length < THREADS_PAGE) return threads;
+  }
+}
+
+export const resolveThread = (cfg, ctx, mr, id) => ask(cfg, ctx, resolveArgs(ctx.host, mr, id));
+
+export const replyTo = async (cfg, ctx, mr, id, body) => noteOf(JSON.parse(await ask(cfg, ctx, replyArgs(ctx.host, mr, id, body))));
+
 // Returns how many threads it resolved.
 export async function resolveThreads(cfg, ctx, mr) {
-  const ask = async (args) => {
-    const r = await glab(cfg, args, { cwd: ctx.root ?? undefined, on: ctx.on, timeout: 30_000 });
-    if (r.code !== 0) throw new Error(glabError(r, ctx.host));
-    return r.stdout;
-  };
-  const ids = [];
-  for (let page = 1; ; page++) {
-    const list = JSON.parse(await ask(discussionsArgs(ctx.host, mr, page)));
-    ids.push(...openThreadIds(list));
-    if (list.length < THREADS_PAGE) break;
-  }
-  for (const id of ids) await ask(resolveArgs(ctx.host, mr, id));
-  return ids.length;
+  const threads = await readThreads(cfg, ctx, mr);
+  for (const { id } of threads) await resolveThread(cfg, ctx, mr, id);
+  return threads.length;
 }
 
 // Herdr's own dialog asks, warns about uncommitted changes, closes the space and removes the folder.

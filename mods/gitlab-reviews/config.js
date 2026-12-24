@@ -18,6 +18,7 @@ export const BUTTONS = [
   ["merge", "Merge"],
   ["description", "Read the description"],
   ["comment", "Comment"],
+  ["threads", "Read the open threads"],
   ["copy", "Copy the link"],
 ];
 

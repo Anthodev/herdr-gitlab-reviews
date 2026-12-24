@@ -1,5 +1,5 @@
 const MIN = [360, 220], MARGIN = 24;
-const DEFAULTS = { settings: () => [620, 720], comment: () => [520, 320], description: (view) => [640, view[1] * 0.7] };
+const DEFAULTS = { settings: () => [620, 720], comment: () => [520, 320], description: (view) => [640, view[1] * 0.7], threads: (view) => [640, view[1] * 0.7] };
 
 /** A saved [width, height], or null when it is not one. */
 export function savedSize(v) {

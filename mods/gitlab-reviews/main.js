@@ -4,10 +4,11 @@ import { Panel } from "./panel.js";
 import { SettingsDialog } from "./settings.js";
 import { CommentDialog } from "./comment.js";
 import { DescriptionWindow } from "./description.js";
+import { ThreadsWindow } from "./threads.js";
 import { Probe } from "./probe.js";
 import { Resizer } from "./resize.js";
 
-const FACES = { settings: SettingsDialog, comment: CommentDialog, description: DescriptionWindow };
+const FACES = { settings: SettingsDialog, comment: CommentDialog, description: DescriptionWindow, threads: ThreadsWindow };
 
 function faceOf(p) {
   if (p.part === "probe") return Probe;

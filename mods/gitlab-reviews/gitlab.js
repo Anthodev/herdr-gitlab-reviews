@@ -112,7 +112,22 @@ export function resolveArgs(host, mr, id) {
   return a;
 }
 
-export const openThreadIds = (discussions) => discussions.filter((d) => d.notes?.some((n) => n.resolvable && !n.resolved)).map((d) => d.id);
+export function replyArgs(host, mr, id, body) {
+  const a = ["api", "-X", "POST"];
+  if (host) a.push("--hostname", host);
+  a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}/discussions/${id}/notes`, "-f", `body=${body}`);
+  return a;
+}
+
+export const noteOf = (n) => ({ id: n.id, author: n.author?.username ?? "?", at: n.created_at ?? null, body: String(n.body ?? "") });
+
+// where: the file and line of a comment on the diff, or null.
+function threadOf(d) {
+  const p = d.notes[0].position, file = p?.new_path ?? p?.old_path, line = p?.new_line ?? p?.old_line;
+  return { id: d.id, where: file ? `${file}${line ? `:${line}` : ""}` : null, notes: d.notes.filter((n) => !n.system).map(noteOf) };
+}
+
+export const openThreads = (discussions) => discussions.filter((d) => d.notes?.some((n) => n.resolvable && !n.resolved)).map(threadOf);
 
 // policy: `mergeCi` in the settings. No pipeline: nothing to wait for.
 export const ciAllowsMerge = (m, policy) => policy === "any" || !m.pipeline || (m.pipeline === "success" && (policy === "warnings" || !m.pipelineWarnings));

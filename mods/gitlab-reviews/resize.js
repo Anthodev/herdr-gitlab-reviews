@@ -54,8 +54,8 @@ export class Resizer {
       .child(div().id("glr-resize-grip").absolute().right(0).bottom(0).size(16).cursor_nwse_resize()
         .on_mouse_down("left", (e, cx) => this.start(e, cx))
         .child(div().absolute().right(4).bottom(4).size(7).border_r(2).border_b(2).border_color(this.drag ? t.accent : t.dim)));
-    if (this.p.dialog === "description") return box;
-    // The host fixes a dialog's width: these two fill the app's window and draw their own box in it.
+    if (["description", "threads"].includes(this.p.dialog)) return box;
+    // The host fixes a dialog's width: the others fill the app's window and draw their own box in it.
     return v_flex().id("glr-backdrop").size_full().items_center().justify_center()
       .on_mouse_down("left", () => closeOverlay(this.p.overlay))
       .child(box.rounded(10).border_1().border_color(t.border).overflow_hidden().shadow_lg()

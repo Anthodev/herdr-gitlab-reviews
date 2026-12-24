@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, openThreadIds, noteArgs, usersArgs, usersFrom, mentionAt, fitsSearch, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
+import { parseRemote, parseTitle, buildQuery, buildFactsQuery, missingFields, graphqlArgs, approveArgs, mergeArgs, mrArgs, canMergeNow, discussionsArgs, resolveArgs, replyArgs, openThreads, noteArgs, usersArgs, usersFrom, mentionAt, fitsSearch, fromResponse, filterMrs, inView, counts, glabError, ago } from "../mods/gitlab-reviews/gitlab.js";
 
 test("parseRemote: ssh, scp, https, ports, subgroups", () => {
   assert.deepEqual(parseRemote("git@gitlab.com:group/proj.git"), { host: "gitlab.com", path: "group/proj" });
@@ -58,13 +58,18 @@ test("canMergeNow: the pipeline the settings ask for", () => {
   assert.deepEqual(can(null), [true, true, true], "no pipeline");
 });
 
-test("threads: only the open ones are resolved", () => {
+test("threads: only the open ones, with their place in the diff", () => {
   const mr = { project: "g/p", iid: "7" };
-  assert.deepEqual(openThreadIds([
+  const note = { id: 5, author: { username: "bob" }, created_at: "2026-12-01T00:00:00Z", body: "why?", resolvable: true, resolved: false };
+  const threads = openThreads([
     { id: "system", notes: [{ resolvable: false }] },
     { id: "done", notes: [{ resolvable: true, resolved: true }] },
-    { id: "open", notes: [{ resolvable: true, resolved: false }, { resolvable: true, resolved: false }] },
-  ]), ["open"]);
+    { id: "open", notes: [{ ...note, position: { new_path: "a.js", old_path: "b.js", new_line: null, old_line: 3 } }, { ...note, system: true }] },
+    { id: "plain", notes: [note] },
+  ]);
+  assert.deepEqual(threads.map((t) => [t.id, t.where, t.notes.length]), [["open", "a.js:3", 1], ["plain", null, 1]]);
+  assert.deepEqual(threads[1].notes, [{ id: 5, author: "bob", at: "2026-12-01T00:00:00Z", body: "why?" }]);
+  assert.deepEqual(replyArgs("h", mr, "abc", "@x hi").slice(-3), ["projects/g%2Fp/merge_requests/7/discussions/abc/notes", "-f", "body=@x hi"]);
   assert.deepEqual(discussionsArgs("h", mr, 2), ["api", "--hostname", "h", "projects/g%2Fp/merge_requests/7/discussions?per_page=100&page=2"]);
   assert.deepEqual(resolveArgs("h", mr, "abc"), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fp/merge_requests/7/discussions/abc", "-f", "resolved=true"]);
 });
