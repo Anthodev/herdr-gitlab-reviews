@@ -3,6 +3,7 @@ import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui
 import { closeOverlay, knownAgents, checking } from "herdr";
 import { ICON, loadConfig, saveConfig, iconNames } from "./store.js";
 import { parseConfig, normalizeConfig, labelList, moved, actionKey, freeId, BUTTONS, MIN_REFRESH, MAX_REFRESH } from "./config.js";
+import { PAGE } from "./gitlab.js";
 import { PLACEHOLDER_HELP } from "./template.js";
 import { toast, message } from "./actions.js";
 import { actionIcon, searchIcons } from "./icons.js";
@@ -33,6 +34,7 @@ export class SettingsDialog {
     this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder; this.mergeOthers = c.mergeOthers;
     this.mergeCi = c.mergeCi; this.offerAutoMerge = c.offerAutoMerge; this.resolveOnApprove = c.resolveOnApprove; this.offerWorktreeRemoval = c.offerWorktreeRemoval;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
+    this.maxPerList = field(String(c.maxPerList), `1–${PAGE}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
     this.hostname = field(c.hostname, "From the remote, e.g. gitlab.corp.io");
@@ -80,7 +82,7 @@ export class SettingsDialog {
 
   release() {
     this.closePicker();
-    for (const s of [this.refresh, this.labels, this.excludeLabels, this.hostname, this.remote, this.glab]) s?.release();
+    for (const s of [this.refresh, this.maxPerList, this.labels, this.excludeLabels, this.hostname, this.remote, this.glab]) s?.release();
     for (const a of this.actions ?? []) this.releaseRow(a);
   }
 
@@ -90,6 +92,7 @@ export class SettingsDialog {
     return normalizeConfig({
       refreshSeconds: Number(this.refresh.value()),
       scope: this.scope,
+      maxPerList: Number(this.maxPerList.value()),
       includeDrafts: this.includeDrafts,
       includeReviewRequests: this.includeReviewRequests,
       avatars: this.avatars,
@@ -115,6 +118,8 @@ export class SettingsDialog {
     if (this.saving) return;
     const n = Number(this.refresh.value());
     if (!Number.isFinite(n) || n < MIN_REFRESH || n > MAX_REFRESH) { this.error = `The refresh delay is in seconds, from ${MIN_REFRESH} to ${MAX_REFRESH}.`; this.tab = "general"; return; }
+    const max = Number(this.maxPerList.value());
+    if (!Number.isInteger(max) || max < 1 || max > PAGE) { this.error = `The number of merge requests per list goes from 1 to ${PAGE}.`; this.tab = "list"; return; }
     const incomplete = this.actions.filter((a) => !a.name.value().trim() || !a.command.value().trim()).length;
     if (incomplete) { this.error = "Each custom action needs a name and a prompt or command (remove the empty ones)."; this.tab = "actions"; return; }
     this.saving = true; this.error = null;
@@ -229,6 +234,7 @@ export class SettingsDialog {
       .child(this.section(t, "Merge requests shown"))
       .child(this.row(t, "Merge requests of", "This project: the focused folder's remote. All: every project of the instance.",
         segmented(t, "glr-s-scope", [["project", "This project"], ["all", "All projects"]], this.scope, (s, cx) => { this.scope = s; cx.notify(); })))
+      .child(this.row(t, "Merge requests per list", `The most recently updated, from 1 to ${PAGE}, in each of: created, assigned, review requests.`, this.input(t, this.maxPerList)))
       .child(this.row(t, "Show drafts", null, toggle(t, "glr-s-drafts", this.includeDrafts, (cx) => { this.includeDrafts = !this.includeDrafts; cx.notify(); })))
       .child(this.row(t, "Review requests in Assigned", "Also list merge requests where you are a reviewer.",
         toggle(t, "glr-s-reviews", this.includeReviewRequests, (cx) => { this.includeReviewRequests = !this.includeReviewRequests; cx.notify(); })))

@@ -20,6 +20,7 @@ test("buildQuery: projectPath only in the project scope, reviews optional", () =
   assert.doesNotMatch(a, /projectPath/);
   assert.doesNotMatch(a, /reviewRequested/);
   assert.match(a, /headPipeline \{ status warnings \}/);
+  for (const q of [buildQuery, buildFactsQuery]) assert.equal(q({ scope: "all", includeReviewRequests: true, maxPerList: 10 }).match(/first: 10,/g).length, 3);
 });
 
 test("argv builders", () => {

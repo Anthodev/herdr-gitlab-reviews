@@ -2,7 +2,7 @@ import { isRateLimited, rateLimitText } from "./ratelimit.js";
 import { linkUrl } from "./markdown.js";
 
 export const VIEWS = [["all", "All"], ["created", "Created"], ["assigned", "Assigned"]];
-export const PAGE = 50;
+export const PAGE = 50; // merge requests per list, at most: more would go over GitLab's complexity limit
 export const THREADS_PAGE = 100;
 
 // git@host:group/proj.git · ssh://git@host:2222/group/proj.git · https://host/group/proj(.git)
@@ -44,8 +44,8 @@ const FACTS = ["detailedMergeStatus", "approvalsRequired", "approvalsLeft", "res
   "ci: headPipeline { id path retryable project { fullPath } userPermissions { updatePipeline } }",
   "can: userPermissions { pushToSourceBranch updateMergeRequest }", "availableAutoMergeStrategies"];
 
-function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "", tail = "") {
-  const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
+function listsQuery({ scope, includeReviewRequests, maxPerList = PAGE }, fields, reviewFields = "", tail = "") {
+  const args = `state: opened, first: ${maxPerList}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
   const list = (alias, field, more = "") => `${alias}: ${field}(${args}) { nodes { ${fields}${more} }${tail} }`;
   return `query${scope === "project" ? "($projectPath: String!)" : ""} {
   currentUser {
@@ -256,7 +256,7 @@ export function normalizeMr(n, role, me) {
   };
 }
 
-// facts: the answer to buildFactsQuery, or null when it failed. more: the views whose lists GitLab cut at PAGE.
+// facts: the answer to buildFactsQuery, or null when it failed. more: the views whose lists GitLab cut at maxPerList.
 export function fromResponse(json, facts = null) {
   if (json?.errors?.length) throw new Error(json.errors.map((e) => e.message).join("; "));
   const u = json?.data?.currentUser;

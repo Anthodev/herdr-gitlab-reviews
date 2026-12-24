@@ -8,7 +8,7 @@ import { location } from "./location.js";
 import { hostVerdict, versionArgs, isVersionAnswer, resolveHere, inside, addHost } from "./detect.js";
 import { glab } from "./actions.js";
 import { backoffSeconds, isRateLimited, retryAfter } from "./ratelimit.js";
-import { askFacts, buildQuery, filterMrs, fromResponse, graphqlArgs } from "./gitlab.js";
+import { PAGE, askFacts, buildQuery, filterMrs, fromResponse, graphqlArgs } from "./gitlab.js";
 import { nextState } from "./changes.js";
 
 const RETRY = 10 * 60_000;
@@ -98,8 +98,9 @@ export class Probe {
 
   // A failed look changes nothing: the panel is where errors show.
   async look(host, cfg, level) {
+    const all = { ...cfg, maxPerList: PAGE }; // a shorter list would report the ones that come back in it as new
     const since = Date.now(), ask = (query) => glab(cfg, graphqlArgs(host, query), { timeout: 30_000 });
-    const [r, facts] = await Promise.all([ask(buildQuery(cfg)), askFacts(cfg, skip, host, ask)]);
+    const [r, facts] = await Promise.all([ask(buildQuery(all)), askFacts(all, skip, host, ask)]);
     const limited = [r, facts].find((x) => isRateLimited(x));
     if (limited) {
       looks.set(host, { at: Date.now() + backoffSeconds(level + 1, cfg.refreshSeconds, retryAfter(limited)) * 1000, level: level + 1 });

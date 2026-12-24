@@ -246,6 +246,7 @@ and General. They are saved to
 |---|---|---|
 | `refreshSeconds` | `120` | 30 to 3600; only while the window and the panel show |
 | `scope` | `"project"` | `"project"`: the focused folder's GitLab project; `"all"`: every project of the instance |
+| `maxPerList` | `50` | 1 to 50: how many merge requests each list (created, assigned, review requests) asks for, the most recently updated first. The badge always watches 50 |
 | `includeDrafts` | `true` | show draft merge requests |
 | `includeReviewRequests` | `true` | list review requests in Assigned |
 | `avatars` | `true` | show authors' avatars; `false`: initials, nothing downloaded. Initials either way on an instance that hides avatars ([Privacy](#privacy)) |
@@ -380,7 +381,7 @@ session, never to a token: no setting of the mod can show them there.
 
 ## Limitations
 
-- Each list shows the 50 most recently updated open merge requests; when GitLab has more, the count
+- Each list shows the 50 most recently updated open merge requests at most (`maxPerList`); when GitLab has more, the count
   has a `+` and the end of the list says so.
 - In the project scope, the focused folder must be inside a repository with a GitLab remote.
 - Checkout needs the focused repository to be the merge request's project. With jj, a fork's merge

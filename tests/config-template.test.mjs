@@ -47,6 +47,7 @@ test("config: defaults, bounds, labels, actions", () => {
   assert.equal(normalizeConfig({ mergeCi: "nope" }).mergeCi, "any");
   const strict = parseConfig(serializeConfig({ mergeCi: "passed", resolveOnApprove: true }));
   assert.deepEqual([strict.mergeCi, strict.resolveOnApprove], ["passed", true]);
+  assert.deepEqual([undefined, null, "x", 0, 10, 51].map((maxPerList) => normalizeConfig({ maxPerList }).maxPerList), [50, 50, 50, 1, 10, 50]);
   assert.equal(c.offerAutoMerge, false);
   assert.equal(parseConfig(serializeConfig({ offerAutoMerge: true })).offerAutoMerge, true);
   assert.equal(c.offerWorktreeRemoval, false);

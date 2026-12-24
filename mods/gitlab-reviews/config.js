@@ -1,6 +1,7 @@
 // The file never holds a credential: requests go through `glab`, which keeps its own tokens.
 
 import { iconName } from "./icons.js";
+import { PAGE } from "./gitlab.js";
 
 export const MIN_REFRESH = 30;
 export const MAX_REFRESH = 3600;
@@ -60,6 +61,7 @@ export const DEFAULT_ACTIONS = [
 export const DEFAULTS = {
   refreshSeconds: 120,
   scope: "project",
+  maxPerList: PAGE,
   includeDrafts: true,
   includeReviewRequests: true,
   avatars: true,
@@ -123,10 +125,11 @@ export function normalizeConfig(raw) {
   const custom = actions.map(actionKey), keys = [...BUTTONS.map(([id]) => id), ...custom];
   // "custom" stood for all the custom actions before each had its own place.
   const order = (Array.isArray(c.buttonOrder) ? c.buttonOrder : []).flatMap((k) => (k === "custom" ? custom : [k]));
-  const n = Math.round(Number(c.refreshSeconds));
+  const n = Math.round(Number(c.refreshSeconds)), max = Math.round(Number(c.maxPerList ?? PAGE));
   return {
     refreshSeconds: Number.isFinite(n) ? Math.min(MAX_REFRESH, Math.max(MIN_REFRESH, n)) : DEFAULTS.refreshSeconds,
     scope: SCOPES.includes(c.scope) ? c.scope : DEFAULTS.scope,
+    maxPerList: Number.isFinite(max) ? Math.min(PAGE, Math.max(1, max)) : DEFAULTS.maxPerList,
     includeDrafts: bool(c.includeDrafts, DEFAULTS.includeDrafts),
     includeReviewRequests: bool(c.includeReviewRequests, DEFAULTS.includeReviewRequests),
     avatars: bool(c.avatars, DEFAULTS.avatars),
