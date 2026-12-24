@@ -3,7 +3,7 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, changesState, markOwn, knownHosts } from "./store.js";
 import { parseConfig, actionKey, actionShown } from "./config.js";
-import { VIEWS, parseTitle, buildQuery, askFacts, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, canAutoMerge, canRebase, canMarkReady, ciAllowsMerge, glabError, ago } from "./gitlab.js";
+import { VIEWS, PAGE, parseTitle, buildQuery, askFacts, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, canAutoMerge, canRebase, canMarkReady, ciAllowsMerge, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
 import { changeId } from "./changes.js";
 import { checkout } from "./repo.js";
@@ -19,6 +19,7 @@ import { Probe } from "./probe.js";
 import { CHECK_EVERY, isNewer, latestVersion, releaseUrl, install } from "./update.js";
 import { button, iconButton, segmented, toneColor, ink, colors, tint, hex } from "./ui.js";
 
+const CUT = `GitLab has more: each list stops at the ${PAGE} most recently updated.`;
 const KEEP = 20; // contexts whose last answer stays in memory
 const AV = 18;
 const isPanelBlock = (c) => c?.mod === NAME && c.props?.part !== "probe";
@@ -633,9 +634,10 @@ export class Panel {
     this.shown = groups.flatMap((g) => g.items.map((x) => x.m));
     if (!this.shown.length) {
       const hidden = inView(entry.mrs, this.view).length;
-      return hidden ? this.note(t, `${plural(hidden, "merge request")} hidden by your settings.`, "See drafts and labels in the settings' List tab.") : this.note(t, EMPTY[this.view]);
+      return hidden ? this.note(t, `${plural(hidden, "merge request")} hidden by your settings.`, `See drafts and labels in the settings' List tab.${entry.more?.[this.view] ? ` ${CUT}` : ""}`) : this.note(t, EMPTY[this.view]);
     }
     const items = groups.flatMap((g, gi) => g.items.map((x, i) => this.item(t, x, i === 0 ? { ...g, first: gi === 0 } : null)));
+    if (entry.more?.[this.view]) items.push(div().flex_none().px(8).py(8).text_size(11.5).text_color(t.dim).child(CUT));
     return v_flex().flex_1().min_h(0)
       .when(this.filtering, (el) => el.child(this.filters(t, all)))
       .child(v_flex().id("glr-list").flex_1().min_h(0).p(4).gap(2).overflow_y_scrollbar().track_scroll(this.scroll).children(items));
@@ -645,7 +647,7 @@ export class Panel {
     const t = colors(), entry = this.ctxKey ? this.cache.get(this.ctxKey) : null;
     this.shown = [];
     const v = this.cfg?.checkUpdates ? this.newVersion() : null;
-    const n = entry?.mrs && this.cfg ? counts(filterMrs(entry.mrs, this.cfg)) : null;
+    const n = entry?.mrs && this.cfg ? Object.fromEntries(Object.entries(counts(filterMrs(entry.mrs, this.cfg))).map(([v, count]) => [v, entry.more?.[v] ? `${count}+` : count])) : null;
     const body = this.body(t, entry), here = new Set(this.shown.map((m) => changeId(this.ctx?.host, m))); // body() sets `shown`
     const rest = this.loading && !entry ? [] : [...this.marks.values()].filter((c) => !here.has(c.id));
     return v_flex().id(NAME).size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)

@@ -361,7 +361,7 @@ session, never to a token: no setting of the mod can show them there.
   least), panel hidden or not. After a 429 it waits like the panel does.
 - **Two requests per refresh.** One GraphQL query fetches the three lists, a second their merge
   facts (merge status, threads, approvals required): together they would exceed GitLab's limit per
-  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 248 and 170. A field the
+  query (250 logged in). On a self-managed GitLab 19.7 their complexity is 248 and 179. A field the
   instance doesn't have is left out; if the second query fails, the list still shows and says its
   statuses are incomplete.
 - **Local commands on a repository change only.** Moving within a repository runs nothing;
@@ -379,7 +379,8 @@ session, never to a token: no setting of the mod can show them there.
 
 ## Limitations
 
-- Each list shows the 50 most recently updated open merge requests.
+- Each list shows the 50 most recently updated open merge requests; when GitLab has more, the count
+  has a `+` and the end of the list says so.
 - In the project scope, the focused folder must be inside a repository with a GitLab remote.
 - Checkout needs the focused repository to be the merge request's project. With jj, a fork's merge
   request can't be checked out (jj fetches branches, not GitLab's merge-request refs): use git or

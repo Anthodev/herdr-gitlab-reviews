@@ -44,9 +44,9 @@ const FACTS = ["detailedMergeStatus", "approvalsRequired", "approvalsLeft", "res
   "ci: headPipeline { id path retryable project { fullPath } userPermissions { updatePipeline } }",
   "can: userPermissions { pushToSourceBranch updateMergeRequest }", "availableAutoMergeStrategies"];
 
-function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "") {
+function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "", tail = "") {
   const args = `state: opened, first: ${PAGE}, sort: UPDATED_DESC${scope === "project" ? ", projectPath: $projectPath" : ""}`;
-  const list = (alias, field, more = "") => `${alias}: ${field}(${args}) { nodes { ${fields}${more} } }`;
+  const list = (alias, field, more = "") => `${alias}: ${field}(${args}) { nodes { ${fields}${more} }${tail} }`;
   return `query${scope === "project" ? "($projectPath: String!)" : ""} {
   currentUser {
     username
@@ -58,7 +58,7 @@ function listsQuery({ scope, includeReviewRequests }, fields, reviewFields = "")
 }
 
 export const buildQuery = (cfg) => listsQuery(cfg, MR_FIELDS, MY_REVIEW_NOTES);
-export const buildFactsQuery = (cfg, skip = new Set()) => listsQuery(cfg, `iid project { fullPath } ${FACTS.filter((f) => !skip.has(f)).join(" ")}`);
+export const buildFactsQuery = (cfg, skip = new Set()) => listsQuery(cfg, `iid project { fullPath } ${FACTS.filter((f) => !skip.has(f)).join(" ")}`, "", " pageInfo { hasNextPage }");
 
 export const missingFields = (r) => FACTS.filter((f) => f.match(/\w+/g).some((name) => `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.includes(`Field '${name}' doesn't exist`)));
 
@@ -256,7 +256,7 @@ export function normalizeMr(n, role, me) {
   };
 }
 
-// facts: the answer to buildFactsQuery, or null when it failed.
+// facts: the answer to buildFactsQuery, or null when it failed. more: the views whose lists GitLab cut at PAGE.
 export function fromResponse(json, facts = null) {
   if (json?.errors?.length) throw new Error(json.errors.map((e) => e.message).join("; "));
   const u = json?.data?.currentUser;
@@ -274,7 +274,9 @@ export function fromResponse(json, facts = null) {
   add(u.assigned, "assignee");
   add(u.reviews, "reviewer");
   const mrs = [...byKey.values()].sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
-  return { user: me, mrs };
+  const cut = (...lists) => lists.some((l) => facts?.data?.currentUser?.[l]?.pageInfo?.hasNextPage);
+  const created = cut("authored"), assigned = cut("assigned", "reviews");
+  return { user: me, mrs, more: { all: created || assigned, created, assigned } };
 }
 
 // "Draft: ABC-12 | feat: [api] add x" → { ticket: "ABC-12", scope: "api", text: "add x" }

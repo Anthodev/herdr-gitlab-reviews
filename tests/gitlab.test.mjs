@@ -52,6 +52,16 @@ test("mentions: the @name before the caret, and its search", () => {
   assert.ok(!fitsSearch({ username: "edouard", name: "Edouard" }, "lor"));
 });
 
+test("a list GitLab cut is told, per view", () => {
+  const list = { data: { currentUser: { username: "me" } } }, next = (hasNextPage) => ({ nodes: [], pageInfo: { hasNextPage } });
+  const more = (authored, assigned, reviews) => fromResponse(list, { data: { currentUser: { authored: next(authored), assigned: next(assigned), reviews: next(reviews) } } }).more;
+  assert.deepEqual(more(true, false, false), { all: true, created: true, assigned: false });
+  assert.deepEqual(more(false, false, true), { all: true, created: false, assigned: true });
+  assert.deepEqual(more(false, false, false), { all: false, created: false, assigned: false });
+  assert.equal(fromResponse(list).more.all, false);
+  assert.equal(buildFactsQuery({ scope: "all", includeReviewRequests: true }).match(/pageInfo/g).length, 3);
+});
+
 test("canMergeNow: the pipeline the settings ask for", () => {
   const can = (pipeline, pipelineWarnings = false) => ["any", "warnings", "passed"].map((p) =>
     canMergeNow({ canMerge: true, sha: "a", autoMerge: false, train: null, mergeStatus: "MERGEABLE", pipeline, pipelineWarnings }, p));
