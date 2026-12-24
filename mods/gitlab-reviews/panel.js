@@ -390,7 +390,7 @@ export class Panel {
     if ((what === "approve" && !m.canApprove) || (what === "comment" && !m.canComment) || (what === "unapprove" && !m.approvedByMe)) return;
     if ((what === "threads" && !m.openThreads) || (what === "pipeline" && !m.pipelineUrl) || (what === "retry" && !m.canRetry)) return;
     if (what === "merge" && !canMergeNow(m, this.cfg.mergeCi)) return;
-    if ((what === "automerge" && !canAutoMerge(m, this.cfg.mergeCi)) || (what === "rebase" && !canRebase(m)) || (what === "ready" && !canMarkReady(m))) return;
+    if ((what === "automerge" && !canAutoMerge(m, this.cfg)) || (what === "rebase" && !canRebase(m)) || (what === "ready" && !canMarkReady(m))) return;
     this.act(m, what, cx);
   }
 
@@ -511,7 +511,7 @@ export class Panel {
       : b("unapprove", "check", "Approved: remove your approval", { active: true });
     const approval = m.approvedByMe ? unapprove : approve;
     const twice = (id, icon, tip, again) => (this.armed === `${id}:${m.key}` ? b(id, icon, `Click again to ${again}`, { armed: t.ansi3 }) : b(id, icon, tip));
-    const auto = canAutoMerge(m, policy) && twice("automerge", "bolt", `Set auto-merge: into ${m.target} once its checks pass`, `let GitLab merge !${m.iid} into ${m.target} once its checks pass`);
+    const auto = cfg && canAutoMerge(m, cfg) && twice("automerge", "bolt", `Set auto-merge: into ${m.target} once its checks pass`, `let GitLab merge !${m.iid} into ${m.target} once its checks pass`);
     const buttons = {
       open: [b("open", "external", "Open in the browser (Enter)")],
       checkout: [b("checkout", "branch", checkoutTip, { disabled: !this.canCheckout(m) })],

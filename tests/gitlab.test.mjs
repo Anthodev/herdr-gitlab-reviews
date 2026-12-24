@@ -175,10 +175,12 @@ test("auto-merge, rebase, ready: when the status asks for it, and it is yours to
   const mine = { diffHeadSha: "a", userPermissions: { canMerge: true }, can: { pushToSourceBranch: true, updateMergeRequest: true } };
   const of = (extra, list = "authored") => fromResponse({ data: { currentUser: { username: "me", [list]: { nodes: [node(1, { ...mine, ...extra })] } } } }).mrs[0];
   const running = { detailedMergeStatus: "CI_STILL_RUNNING", availableAutoMergeStrategies: ["merge_when_checks_pass"] };
-  assert.equal(canAutoMerge(of(running)), true);
-  for (const policy of ["warnings", "passed"]) assert.equal(canAutoMerge(of(running), policy), false, policy);
+  const on = { offerAutoMerge: true, mergeCi: "any" };
+  assert.equal(canAutoMerge(of(running), on), true);
+  assert.equal(canAutoMerge(of(running), { ...on, offerAutoMerge: false }), false);
+  for (const mergeCi of ["warnings", "passed"]) assert.equal(canAutoMerge(of(running), { ...on, mergeCi }), false, mergeCi);
   for (const no of [{ availableAutoMergeStrategies: [] }, { detailedMergeStatus: "MERGEABLE" }, { autoMergeEnabled: true }, { draft: true }, { diffHeadSha: null }, { userPermissions: { canMerge: false } }])
-    assert.equal(canAutoMerge(of({ ...running, ...no })), false, JSON.stringify(no));
+    assert.equal(canAutoMerge(of({ ...running, ...no }), on), false, JSON.stringify(no));
   const behind = { detailedMergeStatus: "NEED_REBASE" };
   assert.deepEqual([canRebase(of(behind)), canRebase(of(behind, "reviews")), canRebase(of({ ...behind, can: null })), canRebase(of({}))], [true, false, false, false]);
   assert.deepEqual([canMarkReady(of({ draft: true })), canMarkReady(of({ draft: true }, "reviews")), canMarkReady(of({}))], [true, false, false]);

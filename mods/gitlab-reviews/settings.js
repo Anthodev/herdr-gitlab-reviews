@@ -31,7 +31,7 @@ export class SettingsDialog {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
     this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
     this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder; this.mergeOthers = c.mergeOthers;
-    this.mergeCi = c.mergeCi; this.resolveOnApprove = c.resolveOnApprove; this.offerWorktreeRemoval = c.offerWorktreeRemoval;
+    this.mergeCi = c.mergeCi; this.offerAutoMerge = c.offerAutoMerge; this.resolveOnApprove = c.resolveOnApprove; this.offerWorktreeRemoval = c.offerWorktreeRemoval;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
     this.excludeLabels = field(c.excludeLabels.join(", "), "e.g. wip, blocked");
@@ -98,6 +98,7 @@ export class SettingsDialog {
       hiddenButtons: [...this.hidden],
       mergeOthers: this.mergeOthers,
       mergeCi: this.mergeCi,
+      offerAutoMerge: this.offerAutoMerge,
       resolveOnApprove: this.resolveOnApprove,
       offerWorktreeRemoval: this.offerWorktreeRemoval,
       buttonOrder: this.order,
@@ -249,6 +250,8 @@ export class SettingsDialog {
         toggle(t, "glr-s-worktree", this.offerWorktreeRemoval, (cx) => { this.offerWorktreeRemoval = !this.offerWorktreeRemoval; cx.notify(); })))
       .child(this.row(t, "Merge when the pipeline is", "Passed: without warnings. Without a pipeline, you can always merge. GitLab's own rules still apply.",
         segmented(t, "glr-s-merge-ci", [["any", "Any"], ["warnings", "Warnings"], ["passed", "Passed"]], this.mergeCi, (c, cx) => { this.mergeCi = c; cx.notify(); })))
+      .child(this.row(t, "Offer auto-merge", "In Merge's place while checks run. Only when the pipeline setting above is Any.",
+        toggle(t, "glr-s-auto-merge", this.offerAutoMerge, (cx) => { this.offerAutoMerge = !this.offerAutoMerge; cx.notify(); })))
       .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",
         toggle(t, "glr-s-merge-others", this.mergeOthers, (cx) => { this.mergeOthers = !this.mergeOthers; cx.notify(); })))
       .child(this.section(t, "Shown buttons and their order"))

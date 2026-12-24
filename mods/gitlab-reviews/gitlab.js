@@ -167,7 +167,7 @@ export const canRebase = (m) => m.canPush && owns(m) && m.mergeStatus === "NEED_
 export const canMarkReady = (m) => m.draft && m.canUpdate && owns(m);
 
 // Only with the "any" policy: GitLab may merge after a pipeline the other ones refuse.
-export const canAutoMerge = (m, policy = "any") => policy === "any" && m.autoMergeOffered && m.canMerge && Boolean(m.sha) && !m.draft && !m.autoMerge && m.train === null && !canMergeNow(m, policy);
+export const canAutoMerge = (m, { offerAutoMerge, mergeCi }) => offerAutoMerge && mergeCi === "any" && m.autoMergeOffered && m.canMerge && Boolean(m.sha) && !m.draft && !m.autoMerge && m.train === null && !canMergeNow(m, mergeCi);
 
 // -f is a raw string (no @file reading).
 export function noteArgs(host, mr, body) {

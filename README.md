@@ -84,7 +84,7 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
 - **Pipeline.** Open it in the browser, or retry its failed and canceled jobs when GitLab says you
   may. `{pipeline_url}` gives it to a custom action, to have an agent fix it (below).
 - **The button its status asks for.** Behind its target: rebase it on GitLab. A draft: mark it as
-  ready. Checks still running: set auto-merge, in Merge's place. Rebase and ready show on merge requests you created or
+  ready. Checks still running: set auto-merge, in Merge's place, once you turn it on (`offerAutoMerge`). Rebase and ready show on merge requests you created or
   are assigned to, and all three take a second click.
 - **Open threads.** Read them in a floating window, with their file and line, reply to one or resolve
   it. `Esc` closes the window unless a reply is being written.
@@ -253,7 +253,8 @@ and General. They are saved to
 | `checkUpdates` | `true` | ask GitHub for the mod's latest release when the panel first shows after Herdr opens, then every 6 hours while it shows ([Update](#update-and-uninstall)) |
 | `hiddenButtons` | `[]` | buttons left out of an unfolded merge request: `"open"`, `"checkout"`, `"approve"` (also removes your approval), `"merge"` (or auto-merge), `"pipeline"`, `"retry"`, `"rebase"`, `"ready"`, `"description"`, `"comment"`, `"threads"`, `"copy"`, or a custom action: `"action:<id>"`; their keys and commands still work |
 | `mergeOthers` | `true` | show the Merge button on merge requests you didn't create; `false`: only on yours. The merge command still works |
-| `mergeCi` | `"any"` | the pipeline Merge asks for, command included: `"any"`: whatever its state; `"warnings"`: it passed, with or without warnings; `"passed"`: it passed without warnings. Without a pipeline, Merge stays available. It never bypasses GitLab: a project that requires a successful pipeline still refuses. Auto-merge is only offered with `"any"`, since GitLab may merge after a pipeline the others refuse |
+| `mergeCi` | `"any"` | the pipeline Merge asks for, command included: `"any"`: whatever its state; `"warnings"`: it passed, with or without warnings; `"passed"`: it passed without warnings. Without a pipeline, Merge stays available. It never bypasses GitLab: a project that requires a successful pipeline still refuses. |
+| `offerAutoMerge` | `false` | offer to set auto-merge, in Merge's place, while GitLab still runs checks, command included. Only with `mergeCi` on `"any"`: GitLab may merge after a pipeline the others refuse |
 | `resolveOnApprove` | `false` | approving also resolves all the merge request's open threads, the ones others opened included |
 | `offerWorktreeRemoval` | `false` | approving a merge request you didn't create opens Herdr's Remove worktree dialog when a linked worktree of the focused repository holds its branch: checked out there, or detached at its last commit or in a folder named after the branch (`feat-x`, `review_feat_x`). Nothing is removed until you confirm; the branch stays. In a jj repository, the workspace is then forgotten too |
 | `buttonOrder` | as listed above, then the custom actions | order of these buttons; the ones left out come last |
@@ -387,7 +388,7 @@ session, never to a token: no setting of the mod can show them there.
   `glab mr checkout`.
 - A git checkout over local changes that would be overwritten fails with git's message; nothing is
   stashed for you.
-- Auto-merge can be set, not canceled, and only when GitLab offers it for the merge request. Merge
+- Auto-merge, off by default, can be set, not canceled, and only when GitLab offers it for the merge request. Merge
   itself doesn't add to a merge train.
 - Approve, Merge and Comment depend on GitLab's permissions and your token's scope; the buttons follow
   what GitLab reports.
