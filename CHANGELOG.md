@@ -18,6 +18,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 
 ### Fixes
 
+- fix(gitlab-reviews): call the setting "Enable auto-merge" and tell which pipeline setting it needs ([da38bcb9](https://github.com/Anthodev/herdr-gitlab-reviews/commit/da38bcb91a274b13400ca2c085e8a57fa1f8e6fa))
 - fix(gitlab-reviews): remove a merge request's dot when you select it ([3a0e6137](https://github.com/Anthodev/herdr-gitlab-reviews/commit/3a0e613724daa9178979a13ab6dffe7a47ad6deb))
 - fix(gitlab-reviews): approve only the commits you saw, keep your own actions off the badge, and say when your settings hide everything ([759d8558](https://github.com/Anthodev/herdr-gitlab-reviews/commit/759d8558cfc97502c1710db260e03ff421ce3d43))
 
