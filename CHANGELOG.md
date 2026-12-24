@@ -4,6 +4,24 @@ All notable changes to this mod. A release's notes are its section below, taken 
 commit by `scripts/release-notes.mjs`: write the section, then tag. Each entry is a commit's title
 with its linked short hash, under Features, Fixes or Maintenance.
 
+## [Unreleased]
+
+### Features
+
+- feat(gitlab-reviews): say when a list stops at the 50 most recently updated merge requests ([4abce539](https://github.com/Anthodev/herdr-gitlab-reviews/commit/4abce539a270ce69444f4aff6b68520dcc29d1a4))
+- feat(gitlab-reviews): send a comment or a reply with Ctrl/Cmd+Enter, and keep an unsent comment when its dialog closes ([e7d8bd35](https://github.com/Anthodev/herdr-gitlab-reviews/commit/e7d8bd3556daefb830c24e7c31177a5a76ddb160))
+- feat(gitlab-reviews): rebase, mark as ready or set auto-merge when the status asks for it ([84c3c1d7](https://github.com/Anthodev/herdr-gitlab-reviews/commit/84c3c1d7688b9625ab3688c8f92543cf647746c9))
+- feat(gitlab-reviews): open the pipeline, retry it when it failed, and give its address to custom actions as {pipeline_url} ([6166ba62](https://github.com/Anthodev/herdr-gitlab-reviews/commit/6166ba622540775a80258e06298d26743d8c1005))
+- feat(gitlab-reviews): read the open threads in a floating window, reply to one or resolve it ([c538afda](https://github.com/Anthodev/herdr-gitlab-reviews/commit/c538afda71719ee0e5f5f84bb2912283c0ee9805))
+
+### Fixes
+
+- fix(gitlab-reviews): approve only the commits you saw, keep your own actions off the badge, and say when your settings hide everything ([759d8558](https://github.com/Anthodev/herdr-gitlab-reviews/commit/759d8558cfc97502c1710db260e03ff421ce3d43))
+
+### Maintenance
+
+- docs(readme): say the mod is used on macOS too ([a88731c6](https://github.com/Anthodev/herdr-gitlab-reviews/commit/a88731c6622239a3913eeb1ab9d96cdfcc022937))
+
 ## [0.4.0] - 2026-12-23
 
 ### Features
