@@ -32,7 +32,7 @@ export class SettingsDialog {
     this.scope = c.scope; this.includeDrafts = c.includeDrafts; this.includeReviewRequests = c.includeReviewRequests;
     this.avatars = c.avatars; this.statusMark = c.statusMark; this.checkUpdates = c.checkUpdates;
     this.hidden = new Set(c.hiddenButtons); this.order = c.buttonOrder; this.mergeOthers = c.mergeOthers;
-    this.mergeCi = c.mergeCi; this.offerAutoMerge = c.offerAutoMerge; this.resolveOnApprove = c.resolveOnApprove; this.offerWorktreeRemoval = c.offerWorktreeRemoval;
+    this.mergeCi = c.mergeCi; this.enableAutoMerge = c.enableAutoMerge; this.resolveOnApprove = c.resolveOnApprove; this.offerWorktreeRemoval = c.offerWorktreeRemoval;
     this.refresh = field(String(c.refreshSeconds), `${MIN_REFRESH}–${MAX_REFRESH}`);
     this.maxPerList = field(String(c.maxPerList), `1–${PAGE}`);
     this.labels = field(c.labels.join(", "), "e.g. needs-review, backend");
@@ -101,7 +101,7 @@ export class SettingsDialog {
       hiddenButtons: [...this.hidden],
       mergeOthers: this.mergeOthers,
       mergeCi: this.mergeCi,
-      offerAutoMerge: this.offerAutoMerge,
+      enableAutoMerge: this.enableAutoMerge,
       resolveOnApprove: this.resolveOnApprove,
       offerWorktreeRemoval: this.offerWorktreeRemoval,
       buttonOrder: this.order,
@@ -259,7 +259,7 @@ export class SettingsDialog {
       .child(this.row(t, "Enable auto-merge", this.mergeCi === "any"
         ? "Replaces Merge while checks run. Needs \"Merge when the pipeline is\" on Any."
         : "No effect for now: needs \"Merge when the pipeline is\" on Any.",
-        toggle(t, "glr-s-auto-merge", this.offerAutoMerge, (cx) => { this.offerAutoMerge = !this.offerAutoMerge; cx.notify(); })))
+        toggle(t, "glr-s-auto-merge", this.enableAutoMerge, (cx) => { this.enableAutoMerge = !this.enableAutoMerge; cx.notify(); })))
       .child(this.row(t, "Merge button on others' merge requests", "Off: only on the ones you created.",
         toggle(t, "glr-s-merge-others", this.mergeOthers, (cx) => { this.mergeOthers = !this.mergeOthers; cx.notify(); })))
       .child(this.section(t, "Shown buttons and their order"))

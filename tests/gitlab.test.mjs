@@ -176,9 +176,9 @@ test("auto-merge, rebase, ready: when the status asks for it, and it is yours to
   const mine = { diffHeadSha: "a", userPermissions: { canMerge: true }, can: { pushToSourceBranch: true, updateMergeRequest: true } };
   const of = (extra, list = "authored") => fromResponse({ data: { currentUser: { username: "me", [list]: { nodes: [node(1, { ...mine, ...extra })] } } } }).mrs[0];
   const running = { detailedMergeStatus: "CI_STILL_RUNNING", availableAutoMergeStrategies: ["merge_when_checks_pass"] };
-  const on = { offerAutoMerge: true, mergeCi: "any" };
+  const on = { enableAutoMerge: true, mergeCi: "any" };
   assert.equal(canAutoMerge(of(running), on), true);
-  assert.equal(canAutoMerge(of(running), { ...on, offerAutoMerge: false }), false);
+  assert.equal(canAutoMerge(of(running), { ...on, enableAutoMerge: false }), false);
   for (const mergeCi of ["warnings", "passed"]) assert.equal(canAutoMerge(of(running), { ...on, mergeCi }), false, mergeCi);
   for (const no of [{ availableAutoMergeStrategies: [] }, { detailedMergeStatus: "MERGEABLE" }, { autoMergeEnabled: true }, { draft: true }, { diffHeadSha: null }, { userPermissions: { canMerge: false } }])
     assert.equal(canAutoMerge(of({ ...running, ...no }), on), false, JSON.stringify(no));
