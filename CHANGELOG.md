@@ -24,6 +24,7 @@ with its linked short hash, under Features, Fixes or Maintenance.
 
 ### Maintenance
 
+- refactor(gitlab-reviews): name the auto-merge setting enableAutoMerge, as its label ([e1aa9780](https://github.com/Anthodev/herdr-gitlab-reviews/commit/e1aa978093ae250cbce6305ce14f6c3ee87224b9))
 - docs(readme): say the mod is used on macOS too ([a88731c6](https://github.com/Anthodev/herdr-gitlab-reviews/commit/a88731c6622239a3913eeb1ab9d96cdfcc022937))
 
 ## [0.4.0] - 2026-12-23
