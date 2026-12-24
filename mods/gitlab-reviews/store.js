@@ -1,6 +1,7 @@
 import { appHome, readTextFile, writeTextFile, shared, setShared } from "herdr";
 import * as fs from "fs/promises";
 import { parseConfig, serializeConfig } from "./config.js";
+import { changeId, withOwn } from "./changes.js";
 
 export const NAME = "gitlab-reviews";
 export const ICON = (name) => `mods/${NAME}/${name}.svg`;
@@ -23,8 +24,10 @@ export const knownHosts = () => { const v = shared(KEY.hosts); return Array.isAr
 /** @returns {{ latest?: string }} */
 export const updateState = () => shared(KEY.update) ?? {};
 
-/** @returns {{ seen?: Record<string, any>, changed?: any[] } | null} */
+/** @returns {{ seen?: Record<string, any>, changed?: any[], own?: Record<string, number> } | null} */
 export const changesState = () => shared(KEY.changes) ?? null;
+
+export const markOwn = (host, mr) => setShared(KEY.changes, withOwn(changesState(), changeId(host, { key: `${mr.project}!${mr.iid}` })));
 
 const slash = (p) => String(p ?? "").replace(/\\/g, "/");
 export const dataDir = () => `${slash(appHome())}/data`;

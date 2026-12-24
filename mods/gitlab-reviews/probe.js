@@ -98,7 +98,7 @@ export class Probe {
 
   // A failed look changes nothing: the panel is where errors show.
   async look(host, cfg, level) {
-    const ask = (query) => glab(cfg, graphqlArgs(host, query), { timeout: 30_000 });
+    const since = Date.now(), ask = (query) => glab(cfg, graphqlArgs(host, query), { timeout: 30_000 });
     const [r, facts] = await Promise.all([ask(buildQuery(cfg)), askFacts(cfg, skip, host, ask)]);
     const limited = [r, facts].find((x) => isRateLimited(x));
     if (limited) {
@@ -109,7 +109,7 @@ export class Probe {
     if (r.code !== 0 || facts.code !== 0) return;
     let list;
     try { list = fromResponse(JSON.parse(r.stdout), JSON.parse(facts.stdout)); } catch { return; }
-    const old = changesState(), next = nextState(old, host, cfg, filterMrs(list.mrs, cfg), list.user);
+    const old = changesState(), next = nextState(old, host, cfg, filterMrs(list.mrs, cfg), list.user, since);
     if (JSON.stringify(old) !== JSON.stringify(next)) setShared(KEY.changes, next);
   }
 

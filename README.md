@@ -59,7 +59,8 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   on any project of the instance, moves to another group (In progress → Needs you, say), or when a
   new one needs you. Showing the panel removes it: the merge requests that moved have a dot, and the
   ones the list doesn't show (another project, view or filter) are under "Also changed", a click
-  away from the browser. A merged or closed one leaves the list without a badge.
+  away from the browser. A merged or closed one leaves the list without a badge,
+  and what you do from the panel doesn't count.
 - **Three views and a filter.** All, Created (yours, self-assigned too) and Assigned (what others
   created and waits on you, review requests included by a setting), with their counts. In All, the
   others' merge requests name their author and your avatar is ringed (your initials filled) in the accent color. The filter
@@ -72,9 +73,9 @@ focused terminal ── cwd ──▶ jj root / git toplevel ──▶ remote UR
   fetch and switch, with a tracking branch, fast-forwarded when it exists. A fork's merge request
   comes from GitLab's `refs/merge-requests/<iid>/head` into `mr-<iid>` (git only).
 - **Approve, unapprove, merge, comment.** Shown only when GitLab says you may. Approving, removing
-  your approval and merging take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now,
-  follows the merge request's squash and branch deletion options, and is refused if commits were
-  pushed since the last refresh. Two settings go further: Merge can wait for a pipeline that passed
+  your approval and merging take a second click (or key press) within 4 seconds. Merge is enabled when GitLab can merge now
+  and follows the merge request's squash and branch deletion options. Approving and merging are
+  refused if commits were pushed since the last refresh. Two settings go further: Merge can wait for a pipeline that passed
   (`mergeCi`), and approving can resolve all the threads (`resolveOnApprove`). Approving someone else's merge
   request can also offer to remove its worktree (`offerWorktreeRemoval`). A comment is a plain note on the merge request, not on a line.
   Typing `@` in it suggests the project's users: `↑` `↓` to move, `Enter`, `Tab` or a click to pick,

@@ -75,10 +75,12 @@ export function graphqlArgs(host, query, vars = {}) {
   return a;
 }
 
+// sha: GitLab refuses the approval when commits were pushed since the list was read.
 export function approveArgs(host, mr, approve = true) {
   const a = ["api", "-X", "POST"];
   if (host) a.push("--hostname", host);
   a.push(`projects/${projectId(mr.project)}/merge_requests/${mr.iid}/${approve ? "approve" : "unapprove"}`);
+  if (approve && mr.sha) a.push("-f", `sha=${mr.sha}`);
   return a;
 }
 
@@ -259,7 +261,7 @@ export function glabError(r, host = "") {
     return `glab is not logged in to ${host || "this instance"}: run \`glab auth login${host ? ` --hostname ${host}` : ""}\``;
   if (/403|forbidden|insufficient_scope/i.test(err)) return "GitLab refused it: your token lacks the permission (scope `api` needed to approve, merge or comment)";
   if (/\b405\b|method not allowed/i.test(err)) return "GitLab can't merge it in its current state";
-  if (/\b409\b|sha does not match/i.test(err)) return "New commits were pushed since the last refresh: look at them, then merge again";
+  if (/\b409\b|sha does not match/i.test(err)) return "New commits were pushed since the last refresh: look at them, then try again";
   if (/404|not found/i.test(err)) return "GitLab could not find this project or merge request";
   if (/could not resolve|no such host|connection refused|timeout|timed out|network/i.test(err)) return "GitLab could not be reached";
   const line = err.split("\n").map((s) => s.trim()).find(Boolean);

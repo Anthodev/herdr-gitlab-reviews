@@ -27,7 +27,8 @@ test("argv builders", () => {
   assert.deepEqual(graphqlArgs("", "Q"), ["api", "graphql", "-f", "query=Q"]);
   const mr = { project: "g/sub/p", iid: "7" };
   assert.deepEqual(approveArgs("h", mr), ["api", "-X", "POST", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/approve"]);
-  assert.equal(approveArgs("h", mr, false).at(-1), "projects/g%2Fsub%2Fp/merge_requests/7/unapprove");
+  assert.deepEqual(approveArgs("h", { ...mr, sha: "abc" }).slice(-3), ["projects/g%2Fsub%2Fp/merge_requests/7/approve", "-f", "sha=abc"]);
+  assert.equal(approveArgs("h", { ...mr, sha: "abc" }, false).at(-1), "projects/g%2Fsub%2Fp/merge_requests/7/unapprove");
   assert.deepEqual(noteArgs("h", mr, "@file hi").slice(-3), ["projects/g%2Fsub%2Fp/merge_requests/7/notes", "-f", "body=@file hi"]);
   assert.deepEqual(mergeArgs("h", { ...mr, sha: "abc" }), ["api", "-X", "PUT", "--hostname", "h", "projects/g%2Fsub%2Fp/merge_requests/7/merge", "-f", "sha=abc"]);
   assert.deepEqual(mrArgs("", mr), ["api", "projects/g%2Fsub%2Fp/merge_requests/7"]);

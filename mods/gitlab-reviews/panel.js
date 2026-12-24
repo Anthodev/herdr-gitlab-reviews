@@ -1,7 +1,7 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { exec, spaces, panes, focused, window, layout, appHome, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
-import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, changesState, knownHosts } from "./store.js";
+import { NAME, ICON, KEY, readConfigText, installedVersion, updateState, changesState, markOwn, knownHosts } from "./store.js";
 import { parseConfig, actionKey, actionShown } from "./config.js";
 import { VIEWS, parseTitle, buildQuery, askFacts, graphqlArgs, fromResponse, filterMrs, inView, counts, canMergeNow, ciAllowsMerge, glabError, ago } from "./gitlab.js";
 import { groupAll, pipelineFact, plural } from "./status.js";
@@ -322,6 +322,7 @@ export class Panel {
         else if (what === "checkout") toast(`!${m.iid} checked out`, await checkout(exec, { root: ctx.root, vcs: ctx.vcs }, ctx.remote, m, ctx.on), "success");
         else if (what === "approve" || what === "unapprove") {
           await setApproval(cfg, ctx, m, what === "approve");
+          markOwn(ctx.host, m);
           toast(what === "approve" ? `!${m.iid} approved` : `!${m.iid} approval removed`, m.title, "success");
           if (what === "approve" && cfg.resolveOnApprove) await this.resolveAll(cfg, ctx, m);
           if (what === "approve" && cfg.offerWorktreeRemoval && !m.roles.includes("author") && ctx.root && ctx.path === m.project)
@@ -329,6 +330,7 @@ export class Panel {
           this.fetch(cx);
         } else if (what === "merge") {
           await mergeMr(cfg, ctx, m);
+          markOwn(ctx.host, m);
           toast(`!${m.iid} merged into ${m.target}`, m.title, "success");
           this.fetch(cx);
         } else if (what.startsWith("custom:")) {
@@ -338,7 +340,7 @@ export class Panel {
         }
       } catch (e) {
         toast(failTitle(m, what), message(e), "error");
-        if (what === "merge") this.fetch(cx);
+        if (what === "merge" || what === "approve") this.fetch(cx);
       }
       this.busy.delete(m.key);
       cx.notify();
@@ -349,6 +351,7 @@ export class Panel {
   async resolveAll(cfg, ctx, m) {
     try {
       const n = await resolveThreads(cfg, ctx, m);
+      markOwn(ctx.host, m);
       toast(n ? `!${m.iid}: ${plural(n, "thread")} resolved` : `!${m.iid}: no open thread to resolve`, m.title, n ? "success" : "info");
     } catch (e) { toast(`!${m.iid} approved, but not all its threads are resolved`, message(e), "error"); }
   }
@@ -600,7 +603,10 @@ export class Panel {
       ? every.map((g) => ({ ...g, items: g.items.filter((x) => this.picked.has(x.r.primary.text)) })).filter((g) => g.items.length)
       : every;
     this.shown = groups.flatMap((g) => g.items.map((x) => x.m));
-    if (!this.shown.length) return this.note(t, EMPTY[this.view]);
+    if (!this.shown.length) {
+      const hidden = inView(entry.mrs, this.view).length;
+      return hidden ? this.note(t, `${plural(hidden, "merge request")} hidden by your settings.`, "See drafts and labels in the settings' List tab.") : this.note(t, EMPTY[this.view]);
+    }
     const items = groups.flatMap((g, gi) => g.items.map((x, i) => this.item(t, x, i === 0 ? { ...g, first: gi === 0 } : null)));
     return v_flex().flex_1().min_h(0)
       .when(this.filtering, (el) => el.child(this.filters(t, all)))

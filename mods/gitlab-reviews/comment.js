@@ -1,7 +1,7 @@
 import { div, image } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, setShared, checking, keys } from "herdr";
-import { KEY, loadConfig } from "./store.js";
+import { KEY, loadConfig, markOwn } from "./store.js";
 import { parseConfig } from "./config.js";
 import { addNote, findUsers, toast, message } from "./actions.js";
 import { mentionAt, fitsSearch } from "./gitlab.js";
@@ -96,6 +96,7 @@ export class CommentDialog {
     cx.spawn(async (cx) => {
       try {
         await addNote(this.cfg, this.p.ctx ?? {}, mr, body);
+        markOwn(this.p.ctx?.host, mr);
         toast(`Comment added on !${mr.iid}`, mr.title, "success");
         setShared(KEY.stale, Date.now());
         closeOverlay(this.p.overlay);
